@@ -551,11 +551,22 @@ describe("DELETE /api/upload", () => {
   });
 
   it("unpins the CID and returns ok:true when valid", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(null, { status: 200 })),
+    stubPinataSuccess(MOCK_CID);
+    const { POST, DELETE } = await import("../route");
+    // Pin first so the CID is recorded as owned by the token's wallet.
+    await POST(
+      makeJsonRequest({
+        walletAddress: MOCK_WALLET,
+        metadata: {
+          invoiceNumber: "INV-001",
+          issuerAddress: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+          debtorName: "Debtor Co",
+          amount: 5000,
+          currency: "USDC",
+          dueDate: "2025-03-01",
+        },
+      }),
     );
-    const { DELETE } = await import("../route");
     const res = await DELETE(makeDeleteRequest({ cid: MOCK_CID }));
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -563,17 +574,16 @@ describe("DELETE /api/upload", () => {
     expect(body.cid).toBe(MOCK_CID);
   });
 
-  it("still returns ok:true when PINATA_JWT is unset (no-op unpin)", async () => {
+  it("fails closed with 403 for a CID this instance never pinned, even when PINATA_JWT is unset", async () => {
     const orig = process.env.PINATA_JWT;
     process.env.PINATA_JWT = "";
     vi.resetModules();
 
     const { DELETE } = await import("../route");
     const res = await DELETE(makeDeleteRequest({ cid: MOCK_CID }));
-    // Route skips fetch when no JWT; returns 200 regardless
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(403);
     const body = await res.json();
-    expect(body.ok).toBe(true);
+    expect(body.code).toBe("not_owner");
 
     process.env.PINATA_JWT = orig;
   });

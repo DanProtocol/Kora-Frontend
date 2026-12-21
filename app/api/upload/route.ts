@@ -27,6 +27,25 @@ const IP_RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
 const IP_RATE_LIMIT_MAX = 10;
 const ipRateLimitMap = new Map<string, number[]>();
 
+// In-memory pin ownership: CID -> wallet that pinned it through this route.
+// DELETE only unpins CIDs recorded here for the caller's wallet. Same
+// single-instance caveat as the rate limiters above: after a restart, or on
+// another instance, the CID is unknown and unpin fails closed (403 not_owner).
+// Bounded; the oldest entries are evicted first, which only ever removes access.
+const PIN_OWNER_MAX = 10_000;
+const pinOwnerMap = new Map<string, string>();
+
+function recordPinOwner(cid: string | undefined, wallet: string) {
+  if (!cid) return;
+  pinOwnerMap.delete(cid);
+  pinOwnerMap.set(cid, wallet);
+  while (pinOwnerMap.size > PIN_OWNER_MAX) {
+    const oldest = pinOwnerMap.keys().next().value;
+    if (oldest === undefined) break;
+    pinOwnerMap.delete(oldest);
+  }
+}
+
 function resetIpRateLimit() {
   ipRateLimitMap.clear();
 }
@@ -228,6 +247,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `Pinata error: ${pinJson?.error || pinRes.status}`, requestId }, { status: 502 });
       }
 
+      recordPinOwner(pinJson.IpfsHash, authResult.walletAddress);
       logger.info("[pinata-proxy] upload", { requestId, route: "/api/upload", wallet, cid: pinJson.IpfsHash });
       return NextResponse.json({ cid: pinJson.IpfsHash });
     }
@@ -259,6 +279,7 @@ export async function POST(req: NextRequest) {
       const pinJson = (await readJsonRecord(pinRes)) as PinataResponse;
       if (!pinRes.ok) return NextResponse.json({ error: `Pinata error: ${pinJson?.error || pinRes.status}`, requestId }, { status: 502 });
 
+      recordPinOwner(pinJson.IpfsHash, authResult.walletAddress);
       logger.info("[pinata-proxy] json", { requestId, route: "/api/upload", wallet, cid: pinJson.IpfsHash });
       return NextResponse.json({ cid: pinJson.IpfsHash });
     }
@@ -288,6 +309,14 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "cid is required", requestId }, { status: 400 });
     }
 
+    if (pinOwnerMap.get(cid) !== authResult.walletAddress) {
+      logger.warn("[pinata-proxy] unpin denied", { requestId, route: "/api/upload", cid });
+      return NextResponse.json(
+        { error: "Forbidden: CID was not pinned by this wallet", code: "not_owner", requestId },
+        { status: 403 }
+      );
+    }
+
     if (PINATA_JWT) {
       await fetch(`${PINATA_BASE}/pinning/unpin/${cid}`, {
         method: "DELETE",
@@ -295,6 +324,7 @@ export async function DELETE(req: Request) {
       });
     }
 
+    pinOwnerMap.delete(cid);
     return NextResponse.json({ ok: true, cid });
   } catch (err) {
     logger.error("[pinata-proxy] unpin error", { requestId, route: "/api/upload", error: err });

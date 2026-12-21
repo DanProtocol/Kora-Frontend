@@ -583,7 +583,7 @@ This section provides an operational migration guide for replacing single-proces
 ### Why Migration is Needed
 
 In the default single-instance development configuration, rate limiters and temporary session registries reside in local process memory using JavaScript `Map` instances:
-- `ipRateLimitMap` and `rateLimitMap` in [`app/api/upload/route.ts`](../app/api/upload/route.ts)
+- `ipRateLimitMap`, `rateLimitMap` and `pinOwnerMap` in [`app/api/upload/route.ts`](../app/api/upload/route.ts)
 - `verifiedWallets` in [`lib/verifiedSessions.ts`](../lib/verifiedSessions.ts)
 - `kycByWallet` in [`lib/kycSessions.ts`](../lib/kycSessions.ts)
 
@@ -605,6 +605,7 @@ The table below documents all process-local in-memory state stores currently imp
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Upload IP Limiter** | `app/api/upload/route.ts` | Client IP (`x-forwarded-for` or `127.0.0.1`) | 1 minute (`60,000` ms) | 10 requests / min | `Map<string, number[]>` (sliding log) | HTTP `429 Too Many Requests` with `Retry-After: <sec>` header |
 | **Upload Wallet Limiter** | `app/api/upload/route.ts` | Wallet Address (`walletAddress`, G...) | 1 hour (`3,600,000` ms) | 10 uploads / hr | `Map<string, number[]>` (sliding log) | HTTP `429 Too Many Requests` (`Rate limit exceeded`) |
+| **Upload Pin Ownership** | `app/api/upload/route.ts` | CID returned by Pinata | Process lifetime | 10,000 CIDs (oldest evicted first) | `Map<string, string>` (CID $\to$ pinning wallet) | `DELETE /api/upload` returns `403` (`code: "not_owner"`) unless the token's wallet pinned the CID on this instance. Unknown CIDs (restart, other instance, evicted) fail closed. |
 | **Verified Sessions** | `lib/verifiedSessions.ts` | Wallet Address (`walletAddress`, G...) | Session lifetime (`expiresAt` ms) | 1 active session per wallet | `Map<string, number>` (address $\to$ exp) | Rejects upload authorization (`401 Unauthorized`) |
 | **KYC Status Registry** | `lib/kycSessions.ts` | Wallet Address (`walletAddress`, G...) | Process lifetime / until updated | Latest KYC record | `Map<string, KycRecord>` | Returns `null` if unverified |
 
