@@ -97,6 +97,44 @@ test.describe("Onboarding tour", () => {
     await expect(tour).toBeHidden();
   });
 
+  test("records privacy-safe tour funnel events without PII", async ({ page }) => {
+    await page.goto("/marketplace");
+
+    const tour = tourDialog(page);
+    await expect(tour).toBeVisible({ timeout: 10_000 });
+    await tour.getByRole("button", { name: "SME" }).click();
+    await expect(tour.getByText("Mint an invoice")).toBeVisible();
+
+    await tour.getByRole("button", { name: "Next" }).click();
+    await tour.getByRole("button", { name: "Next" }).click();
+    await expect(tour.getByText("Marketplace listing")).toBeVisible();
+    await tour.getByRole("button", { name: "Finish" }).click();
+    await expect(tour).toBeHidden();
+
+    const events = await page.evaluate(() => {
+      const raw = localStorage.getItem("kora-onboarding-tour-analytics");
+      return raw ? JSON.parse(raw) : [];
+    });
+    const names = events.map((event: { event: string }) => event.event);
+    expect(names).toContain("onboarding_tour_step_viewed");
+    expect(names).toContain("onboarding_tour_completed");
+    expect(names).not.toContain("onboarding_tour_skipped");
+
+    const allowedKeys = [
+      "event",
+      "persona",
+      "step_id",
+      "step_index",
+      "timestamp",
+      "total_steps",
+    ].sort();
+    for (const event of events) {
+      expect(Object.keys(event).sort()).toEqual(allowedKeys);
+      expect(event.persona).toBe("sme");
+    }
+    expect(JSON.stringify(events)).not.toMatch(/G[A-Z0-9]{55}|@/);
+  });
+
   test("does not auto-start on invoice detail deep links", async ({ page }) => {
     await page.goto("/marketplace/inv_001");
 

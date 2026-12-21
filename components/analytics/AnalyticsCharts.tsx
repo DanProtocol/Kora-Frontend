@@ -5,9 +5,13 @@ import dynamic from "next/dynamic";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion, useReducedMotion } from "framer-motion";
-import { Download, TrendingUp, TrendingDown } from "lucide-react";
+import { Download, FileText, Image as ImageIcon, TrendingUp, TrendingDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useFormatters } from "@/hooks/useFormatters";
+import {
+  getAnalyticsChartElementId,
+  type AnalyticsChartType,
+} from "@/lib/analyticsChartExport";
 import {
   buildTreemapModel,
   describeTreemap,
@@ -46,7 +50,12 @@ interface AnalyticsChartsProps {
   monthly: MonthlyReturnPoint[];
   isLoading?: boolean;
   compact?: boolean;
-  onExport?: (type: "portfolio" | "yield" | "risk" | "monthly") => void;
+  /** Legacy single-action export callback (keeps existing icon-only button). */
+  onExport?: (type: AnalyticsChartType) => void;
+  /** Export the visible chart's underlying series as CSV (#1196). */
+  onExportCsv?: (type: AnalyticsChartType) => void;
+  /** Capture the visible chart element as PNG (#1196). */
+  onExportPng?: (type: AnalyticsChartType) => void | Promise<void>;
   /** Drill-down: open marketplace filtered by the selected risk tier. */
   onRiskSegmentClick?: (riskTier: string) => void;
   /**
@@ -124,10 +133,74 @@ function describeDistribution(
  * Wraps a chart in a single labelled node so assistive tech announces the
  * summary instead of walking the SVG's internals.
  */
-function ChartFigure({ label, children }: { label: string; children: React.ReactNode }) {
+function ChartFigure({
+  id,
+  label,
+  children,
+}: {
+  id?: string;
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div role="img" aria-label={label}>
+    <div id={id} role="img" aria-label={label}>
       {children}
+    </div>
+  );
+}
+
+function ChartExportActions({
+  type,
+  chartTitle,
+  onCsv,
+  onPng,
+  disabled,
+  exporting,
+}: {
+  type: AnalyticsChartType;
+  chartTitle: string;
+  onCsv?: () => void;
+  onPng?: () => void;
+  disabled?: boolean;
+  exporting?: boolean;
+}) {
+  const t = useTranslations("analytics");
+  if (!onCsv && !onPng) return null;
+  return (
+    <div
+      className="flex items-center gap-1"
+      role="group"
+      aria-label={t("a11y.exportChartGroup", { chart: chartTitle })}
+    >
+      {onCsv && (
+        <button
+          type="button"
+          data-testid={`analytics-chart-export-csv-${type}`}
+          onClick={onCsv}
+          disabled={disabled}
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+          aria-label={t("a11y.exportChartCsv", { chart: chartTitle })}
+          title={t("a11y.exportChartCsv", { chart: chartTitle })}
+        >
+          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>CSV</span>
+        </button>
+      )}
+      {onPng && (
+        <button
+          type="button"
+          data-testid={`analytics-chart-export-png-${type}`}
+          onClick={onPng}
+          disabled={disabled || exporting}
+          aria-busy={exporting || undefined}
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+          aria-label={t("a11y.exportChartPng", { chart: chartTitle })}
+          title={t("a11y.exportChartPng", { chart: chartTitle })}
+        >
+          <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{exporting ? t("charts.exporting") : "PNG"}</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -166,6 +239,8 @@ export default function AnalyticsCharts({
   isLoading = false,
   compact = false,
   onExport,
+  onExportCsv,
+  onExportPng,
   onRiskSegmentClick,
   positions,
   benchmarkConfig,
@@ -173,6 +248,21 @@ export default function AnalyticsCharts({
   const chartHeight = compact ? 180 : 240;
   const reducedMotion = useReducedMotion();
   const t = useTranslations("analytics");
+  const [exportingType, setExportingType] = React.useState<AnalyticsChartType | null>(null);
+  const hasChartExportActions = Boolean(onExportCsv || onExportPng);
+  const chartCaptureId = (type: AnalyticsChartType) =>
+    hasChartExportActions ? getAnalyticsChartElementId(type) : undefined;
+  const handlePngExport = async (type: AnalyticsChartType) => {
+    if (!onExportPng || exportingType) return;
+    setExportingType(type);
+    try {
+      await onExportPng(type);
+    } catch {
+      // Failure feedback is surfaced by the caller.
+    } finally {
+      setExportingType(null);
+    }
+  };
   const { formatCurrency, formatPercentage, formatMonth: formatMonthValue } = useFormatters();
   const formatMonth = (month: string) => {
     const parsed = new Date(`${month} 1`);
@@ -235,7 +325,7 @@ export default function AnalyticsCharts({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">{t("charts.titles.portfolio")}</CardTitle>
-            {onExport && (
+            {onExport && !hasChartExportActions && (
               <button
                 type="button"
                 onClick={() => onExport("portfolio")}
@@ -245,6 +335,16 @@ export default function AnalyticsCharts({
                 <Download className="h-4 w-4 text-muted-foreground hover:text-foreground" />
               </button>
             )}
+            {hasChartExportActions && (
+              <ChartExportActions
+                type="portfolio"
+                chartTitle={t("charts.titles.portfolio")}
+                onCsv={onExportCsv ? () => onExportCsv("portfolio") : undefined}
+                onPng={onExportPng ? () => void handlePngExport("portfolio") : undefined}
+                disabled={isLoading || portfolio.length === 0}
+                exporting={exportingType === "portfolio"}
+              />
+            )}
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -253,6 +353,7 @@ export default function AnalyticsCharts({
               <EmptyState message={t("charts.empty.portfolio")} />
             ) : (
               <ChartFigure
+                id={chartCaptureId("portfolio")}
                 label={describeSeries(
                   t("charts.titles.portfolio"),
                   portfolio,
@@ -279,7 +380,7 @@ export default function AnalyticsCharts({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">{t("charts.titles.yield")}</CardTitle>
-            {onExport && (
+            {onExport && !hasChartExportActions && (
               <button
                 type="button"
                 onClick={() => onExport("yield")}
@@ -289,6 +390,16 @@ export default function AnalyticsCharts({
                 <Download className="h-4 w-4 text-muted-foreground hover:text-foreground" />
               </button>
             )}
+            {hasChartExportActions && (
+              <ChartExportActions
+                type="yield"
+                chartTitle={t("charts.titles.yield")}
+                onCsv={onExportCsv ? () => onExportCsv("yield") : undefined}
+                onPng={onExportPng ? () => void handlePngExport("yield") : undefined}
+                disabled={isLoading || yieldData.length === 0}
+                exporting={exportingType === "yield"}
+              />
+            )}
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -297,6 +408,7 @@ export default function AnalyticsCharts({
               <EmptyState message={t("charts.empty.yield")} />
             ) : (
               <ChartFigure
+                id={chartCaptureId("yield")}
                 label={describeSeries(
                   t("charts.titles.yield"),
                   yieldData,
@@ -325,7 +437,7 @@ export default function AnalyticsCharts({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">{t("charts.titles.risk")}</CardTitle>
-            {onExport && (
+            {onExport && !hasChartExportActions && (
               <button
                 type="button"
                 onClick={() => onExport("risk")}
@@ -335,6 +447,16 @@ export default function AnalyticsCharts({
                 <Download className="h-4 w-4 text-muted-foreground hover:text-foreground" />
               </button>
             )}
+            {hasChartExportActions && (
+              <ChartExportActions
+                type="risk"
+                chartTitle={t("charts.titles.risk")}
+                onCsv={onExportCsv ? () => onExportCsv("risk") : undefined}
+                onPng={onExportPng ? () => void handlePngExport("risk") : undefined}
+                disabled={isLoading || risk.length === 0}
+                exporting={exportingType === "risk"}
+              />
+            )}
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -342,7 +464,10 @@ export default function AnalyticsCharts({
             ) : risk.length === 0 ? (
               <EmptyState message={t("charts.empty.risk")} />
             ) : (
-              <ChartFigure label={describeDistribution(t("charts.titles.risk"), risk, formatPercentage, t)}>
+              <ChartFigure
+                id={chartCaptureId("risk")}
+                label={describeDistribution(t("charts.titles.risk"), risk, formatPercentage, t)}
+              >
                 <ChartPrimitives
                   kind="risk"
                   data={risk}
@@ -362,7 +487,7 @@ export default function AnalyticsCharts({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">{t("charts.titles.monthly")}</CardTitle>
-            {onExport && (
+            {onExport && !hasChartExportActions && (
               <button
                 type="button"
                 onClick={() => onExport("monthly")}
@@ -372,6 +497,16 @@ export default function AnalyticsCharts({
                 <Download className="h-4 w-4 text-muted-foreground hover:text-foreground" />
               </button>
             )}
+            {hasChartExportActions && (
+              <ChartExportActions
+                type="monthly"
+                chartTitle={t("charts.titles.monthly")}
+                onCsv={onExportCsv ? () => onExportCsv("monthly") : undefined}
+                onPng={onExportPng ? () => void handlePngExport("monthly") : undefined}
+                disabled={isLoading || monthly.length === 0}
+                exporting={exportingType === "monthly"}
+              />
+            )}
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -380,6 +515,7 @@ export default function AnalyticsCharts({
               <EmptyState message={t("charts.empty.monthly")} />
             ) : (
               <ChartFigure
+                id={chartCaptureId("monthly")}
                 label={describeSeries(
                   t("charts.titles.monthly"),
                   monthly,

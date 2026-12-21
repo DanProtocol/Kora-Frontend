@@ -338,6 +338,10 @@
       "closeAriaLabel": "إغلاق قائمة المراقبة",
       "title": "قائمة المراقبة",
       "watchedCount": "{count, plural, zero {# فاتورة مُتابعة} one {فاتورة مُتابعة واحدة} two {فاتورتان مُتابعتان} few {# فواتير مُتابعة} many {# فاتورة مُتابعة} other {# فاتورة مُتابعة}}",
+      "capacityLabel": "تم استخدام {count} من {max} أماكن في قائمة المراقبة",
+      "limitReachedTitle": "تم الوصول إلى حد قائمة المراقبة",
+      "limitReached": "يمكنك متابعة حتى {max} فاتورة. أزل واحدة لإضافة أخرى، أو قم بترقية خطتك لزيادة سعة قائمة المراقبة.",
+      "upgradeHint": "قم بترقية خطتك لفتح المزيد من أماكن قائمة المراقبة وتنبيهات ذات أولوية.",
       "emptyState": "ميّز فاتورة بنجمة لتتبعها هنا.",
       "raised": "تم جمعها",
       "unstar": "إلغاء تمييز {invoiceNumber} بنجمة",
@@ -439,6 +443,10 @@
     },
     "hint": {
       "minRemaining": "الحد الأدنى: ${min} · الطاقة المتبقية: ${remaining}"
+    },
+    "fundingSlider": {
+      "label": "شريط تمرير مبلغ التمويل",
+      "rangeHint": "الحد الأدنى {min} · الخطوة {step}"
     },
     "ipfsLoadingPreview": "جارٍ تحميل معاينة المستند…",
     "ipfsRetry": "إعادة المحاولة",
@@ -909,7 +917,10 @@
   "charts": {
     "titles": { "portfolio": "نمو المحفظة", "yield": "العائد بمرور الوقت", "risk": "توزيع المخاطر", "monthly": "العوائد الشهرية", "allocation": "خريطة توزيع المحفظة", "benchmark": "مقارنة المؤشرات المرجعية" },
     "series": { "value": "القيمة", "yield": "العائد", "allocation": "التوزيع", "return": "العائد", "portfolio": "المحفظة" },
-    "empty": { "portfolio": "لا تتوفر بيانات للمحفظة", "yield": "لا تتوفر بيانات للعائد", "risk": "لا تتوفر بيانات للمخاطر", "monthly": "لا تتوفر بيانات للعوائد الشهرية", "allocation": "لا تتوفر بيانات للتوزيع", "benchmark": "لا تتوفر بيانات للمؤشرات المرجعية" }
+    "empty": { "portfolio": "لا تتوفر بيانات للمحفظة", "yield": "لا تتوفر بيانات للعائد", "risk": "لا تتوفر بيانات للمخاطر", "monthly": "لا تتوفر بيانات للعوائد الشهرية", "allocation": "لا تتوفر بيانات للتوزيع", "benchmark": "لا تتوفر بيانات للمؤشرات المرجعية" },
+    "columns": { "month": "الشهر", "value": "القيمة", "yield": "العائد", "riskTier": "مستوى المخاطر", "allocation": "التوزيع", "return": "العائد" },
+    "exporting": "جارٍ التصدير…",
+    "exportError": "تعذّر تصدير {chart}. يُرجى المحاولة مرة أخرى."
   },
     "exportPortfolio": "تصدير CSV للمحفظة",
     "exportYield": "تصدير CSV للعوائد",
@@ -966,6 +977,9 @@
       "downloadDigest": "تنزيل ملخص المحفظة كملف PDF",
       "resetFilters": "إعادة تعيين الفلاتر",
       "exportData": "تصدير بيانات {label}",
+      "exportChartGroup": "تصدير {chart}",
+      "exportChartCsv": "تصدير {chart} بصيغة CSV",
+      "exportChartPng": "تصدير {chart} بصيغة PNG",
       "fromDate": "من تاريخ",
       "toDate": "إلى تاريخ"
     }

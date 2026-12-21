@@ -377,6 +377,8 @@ export function detectInvoiceDraftConflict(
 
 // ─── Store ────────────────────────────────────────────────────────────────────
 
+export type WatchlistToggleResult = "added" | "removed" | "limit-reached";
+
 export interface InvoiceStoreState {
   invoices: Invoice[];
   /** Invoices keyed by on-chain tokenId, populated by contract-event polling. */
@@ -410,7 +412,7 @@ export interface InvoiceStoreState {
   clearSearchHistory: () => void;
   /** Filtered + sorted invoices for the current filters/sort/search state. */
   getFiltered: () => Invoice[];
-  toggleWatchedInvoice: (id: string) => void;
+  toggleWatchedInvoice: (id: string) => WatchlistToggleResult;
   isInvoiceWatched: (id: string) => boolean;
   addSavedPreset: (preset: SavedMarketplacePreset) => void;
   removeSavedPreset: (id: string) => void;
@@ -488,16 +490,20 @@ export const useInvoiceStore = create<InvoiceStoreState>()(
           get().sort,
           get().searchQuery
         ),
-      toggleWatchedInvoice: (id) =>
-        set((state) => {
-          if (state.watchedInvoiceIds.includes(id)) {
-            return {
-              watchedInvoiceIds: state.watchedInvoiceIds.filter((w) => w !== id),
-            };
-          }
-          if (state.watchedInvoiceIds.length >= MAX_WATCHLIST_ITEMS) return state;
-          return { watchedInvoiceIds: [...state.watchedInvoiceIds, id] };
-        }),
+      toggleWatchedInvoice: (id) => {
+        const state = get();
+        if (state.watchedInvoiceIds.includes(id)) {
+          set({
+            watchedInvoiceIds: state.watchedInvoiceIds.filter((w) => w !== id),
+          });
+          return "removed";
+        }
+        if (state.watchedInvoiceIds.length >= MAX_WATCHLIST_ITEMS) {
+          return "limit-reached";
+        }
+        set({ watchedInvoiceIds: [...state.watchedInvoiceIds, id] });
+        return "added";
+      },
       isInvoiceWatched: (id) => get().watchedInvoiceIds.includes(id),
       addSavedPreset: (preset) =>
         set((state) => ({

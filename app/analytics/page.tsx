@@ -51,7 +51,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "next-intl";
 import { PrintButton, PrintLayout } from "@/components/ui/print-layout";
-import { exportCsv, exportPdf } from "@/lib/export";
+import { exportChartPng, exportCsv, exportPdf } from "@/lib/export";
+import {
+  ANALYTICS_CHART_COLUMNS,
+  analyticsChartExportFilename,
+  getAnalyticsChartCsvRows,
+  getAnalyticsChartElementId,
+  type AnalyticsChartType,
+} from "@/lib/analyticsChartExport";
 import { VintageCohortTable } from "@/components/analytics/VintageCohortTable";
 import {
   PORTFOLIO_EXPORT_HEADERS,
@@ -136,6 +143,7 @@ function PortfolioAnalyticsInner() {
 
   // ── PDF digest (#602) ─────────────────────────────────────────────────────
   const [isGeneratingDigest, setIsGeneratingDigest] = useState(false);
+  const [chartExportError, setChartExportError] = useState<string | null>(null);
 
   // Composed from the *unfiltered* list plus the active filters:
   // `buildDigestDocument` re-applies them, so the digest provably reflects
@@ -289,6 +297,74 @@ function PortfolioAnalyticsInner() {
     void exportPdf("analytics-report", portfolioPdfFilename());
   }, [hasExportData]);
 
+  const analyticsChartTitle = useCallback(
+    (type: AnalyticsChartType) => {
+      switch (type) {
+        case "portfolio":
+          return t("charts.titles.portfolio");
+        case "yield":
+          return t("charts.titles.yield");
+        case "risk":
+          return t("charts.titles.risk");
+        case "monthly":
+          return t("charts.titles.monthly");
+      }
+    },
+    [t]
+  );
+
+  const handleExportChartCsv = useCallback(
+    (type: AnalyticsChartType) => {
+      const rows = getAnalyticsChartCsvRows(type, {
+        portfolio,
+        yieldData,
+        risk,
+        monthly,
+      });
+      if (rows.length === 0) return;
+      setChartExportError(null);
+      try {
+        exportCsv(
+          rows as Record<string, unknown>[],
+          analyticsChartExportFilename(type, "csv"),
+          [...ANALYTICS_CHART_COLUMNS[type]],
+          {
+            headerLabels: {
+              month: t("charts.columns.month"),
+              value: t("charts.columns.value"),
+              yield: t("charts.columns.yield"),
+              riskTier: t("charts.columns.riskTier"),
+              allocation: t("charts.columns.allocation"),
+              return: t("charts.columns.return"),
+            },
+          }
+        );
+      } catch (error) {
+        console.error("[analytics] chart CSV export failed", error);
+        setChartExportError(
+          t("charts.exportError", { chart: analyticsChartTitle(type) })
+        );
+      }
+    },
+    [portfolio, yieldData, risk, monthly, t, analyticsChartTitle]
+  );
+
+  const handleExportChartPng = useCallback(
+    async (type: AnalyticsChartType) => {
+      setChartExportError(null);
+      const ok = await exportChartPng(
+        getAnalyticsChartElementId(type),
+        analyticsChartExportFilename(type, "png")
+      );
+      if (!ok) {
+        setChartExportError(
+          t("charts.exportError", { chart: analyticsChartTitle(type) })
+        );
+      }
+    },
+    [t, analyticsChartTitle]
+  );
+
   if (!isConnected) {
     return (
       <motion.div
@@ -421,7 +497,18 @@ function PortfolioAnalyticsInner() {
             isLoading={positionsQuery.isLoading}
             onRiskSegmentClick={handleRiskSegmentClick}
             positions={filteredPositions}
+            onExportCsv={handleExportChartCsv}
+            onExportPng={handleExportChartPng}
           />
+          {chartExportError && (
+            <p
+              role="alert"
+              data-testid="analytics-chart-export-error"
+              className="mb-6 text-xs text-red-400"
+            >
+              {chartExportError}
+            </p>
+          )}
 
           {/* Issue #605: cohorts are built from the *filtered* positions, so the
               vintage view respects the same date-range and risk filters as every

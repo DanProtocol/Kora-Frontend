@@ -57,6 +57,46 @@ export async function exportPdf(elementId: string, filename: string): Promise<vo
 }
 
 /**
+ * exportChartPng — captures a visible chart element and downloads it as PNG.
+ *
+ * Uses html2canvas loaded dynamically. Returns false (without throwing) when
+ * the element is missing or capture fails so callers can show a localized error.
+ */
+export async function exportChartPng(
+  elementId: string,
+  filename: string
+): Promise<boolean> {
+  const element =
+    typeof document !== "undefined" ? document.getElementById(elementId) : null;
+  if (!element) {
+    console.warn(`[exportChartPng] Element #${elementId} not found`);
+    return false;
+  }
+
+  try {
+    const { default: html2canvas } = await import("html2canvas");
+    const canvas = await html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: "#09090b",
+      logging: false,
+    });
+
+    const link = document.createElement("a");
+    link.href = canvas.toDataURL("image/png");
+    link.download = filename.endsWith(".png") ? filename : `${filename}.png`;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return true;
+  } catch (err) {
+    console.error("[exportChartPng] Failed:", err);
+    return false;
+  }
+}
+
+/**
  * Field delimiter for a locale's CSV (#1179). Locales whose decimal separator
  * is "," (es, pt-BR, …) use ";" — the convention spreadsheet apps apply for
  * those locales — so localized amounts like "1.234,56" stay in one column.

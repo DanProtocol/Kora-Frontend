@@ -23,6 +23,8 @@ import { DebtorDisplay } from "./DebtorDisplay";
 import { getMaskedDebtorName } from "@/lib/debtorPrivacy";
 import { InvoiceCardHoverPopover } from "./InvoiceCardHoverPopover";
 import { useInvoiceStore } from "@/store/invoiceStore";
+import { MAX_WATCHLIST_ITEMS } from "@/store/invoiceStore";
+import { useToast } from "@/hooks/useToast";
 import { MAX_COMPARISON_INVOICES } from "@/lib/comparison";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
@@ -86,6 +88,8 @@ function getFlagEmoji(countryCode: string) {
 export const InvoiceCard = memo(function InvoiceCard({ invoice, index = 0, updatedAt, tabIndex, onCardKeyDown, onCardFocus, isSelectedForComparison = false }: InvoiceCardProps) {
   const t = useTranslations("invoiceCard");
   const tMarketplace = useTranslations("marketplace");
+  const tWatchlist = useTranslations("marketplace.watchlist");
+  const toast = useToast();
   const { metadata, terms, funding, riskTier, status, listingExpiry } = invoice;
   const { formatCurrency, formatApr } = useFormatters();
   const days = daysUntil(terms.repaymentDate);
@@ -163,6 +167,19 @@ export const InvoiceCard = memo(function InvoiceCard({ invoice, index = 0, updat
     e.preventDefault();
     e.stopPropagation();
     if (!comparisonFull) toggleComparison(invoice.id);
+  };
+
+  const handleWatchToggle = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const result = toggleWatchedInvoice(invoice.id);
+    if (result === "limit-reached") {
+      toast.info(
+        tWatchlist("limitReached", { max: MAX_WATCHLIST_ITEMS }),
+        undefined,
+        "watchlist-capacity-limit",
+      );
+    }
   };
 
   return (
@@ -256,7 +273,7 @@ export const InvoiceCard = memo(function InvoiceCard({ invoice, index = 0, updat
           </div>
           <button
             type="button"
-            onClick={(event) => { event.preventDefault(); event.stopPropagation(); toggleWatchedInvoice(invoice.id); }}
+            onClick={handleWatchToggle}
             className="absolute right-4 top-4 z-20 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-primary"
             aria-label={watched ? `Unstar ${metadata.invoiceNumber}` : `Star ${metadata.invoiceNumber}`}
           >

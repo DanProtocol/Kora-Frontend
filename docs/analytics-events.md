@@ -189,3 +189,35 @@ trackMarketplaceFundCta(searchParams, filterCount, sortBy);
 
 Payload is `{ name, cohort, visitCount, timestamp }` — cohort is derived from the
 current route (`sme` / `investor` / `unknown`). No PII is included.
+
+---
+
+## Onboarding Tour Funnel (Issue #1195)
+
+`components/onboarding/OnboardingTour.tsx` emits privacy-safe tour funnel events
+through `lib/marketplaceAnalytics.ts`. Events respect the same analytics gate as
+the marketplace funnel (`NEXT_PUBLIC_ENABLE_ANALYTICS=false` or
+`localStorage["kora-analytics-opt-out"] = "true"` disables them).
+
+| Event                         | Fired when                                              |
+|-------------------------------|---------------------------------------------------------|
+| `onboarding_tour_step_viewed` | A tour step becomes visible (once per persona/step visit) |
+| `onboarding_tour_completed`   | The user finishes the tour (Finish / final step)        |
+| `onboarding_tour_skipped`     | The user skips or dismisses the tour, or an unavailable optional step ends it |
+
+Payload fields (all events):
+
+| Field         | Type                                      | Notes                                      |
+|---------------|-------------------------------------------|--------------------------------------------|
+| `event`       | string                                    | One of the event names above               |
+| `persona`     | `"investor" \| "sme" \| "unknown"`        | Allow-listed; anything else becomes `"unknown"` |
+| `step_id`     | string                                    | Static step key (e.g. `mintInvoice`), or `"unknown"` |
+| `step_index`  | number                                    | Zero-based step position, clamped to 0–1000 |
+| `total_steps` | number                                    | Steps in the active persona tour, clamped to 0–1000 |
+| `timestamp`   | number                                    | `Date.now()`                               |
+
+No wallet addresses, names, emails, invoice text, or free-form values are ever
+included. Events are forwarded to `window.gtag` / `window.plausible` and buffered
+in `localStorage["kora-onboarding-tour-analytics"]` (capped at 500 entries).
+Read buffered events with `getLocalOnboardingTourEvents()` from
+`lib/marketplaceAnalytics.ts`.

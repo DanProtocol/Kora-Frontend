@@ -340,6 +340,10 @@
       "closeAriaLabel": "Fechar lista de monitoramento",
       "title": "Lista de monitoramento",
       "watchedCount": "{count, plural, one {# fatura monitorada} other {# faturas monitoradas}}",
+      "capacityLabel": "{count} de {max} espaços da lista de monitoramento usados",
+      "limitReachedTitle": "Limite da lista de monitoramento atingido",
+      "limitReached": "Você pode monitorar até {max} faturas. Remova uma para adicionar outra ou faça upgrade do seu plano para mais capacidade na lista de monitoramento.",
+      "upgradeHint": "Faça upgrade do seu plano para desbloquear mais espaços de monitoramento e alertas prioritários.",
       "emptyState": "Favorite uma fatura para acompanhá-la aqui.",
       "raised": "captado",
       "unstar": "Desmarcar {invoiceNumber}",
@@ -441,6 +445,10 @@
     },
     "hint": {
       "minRemaining": "Mín: ${min} · Capacidade Restante: ${remaining}"
+    },
+    "fundingSlider": {
+      "label": "Controle deslizante do valor do financiamento",
+      "rangeHint": "Mín {min} · Passo {step}"
     },
     "ipfsLoadingPreview": "Carregando prévia do documento…",
     "ipfsRetry": "Tentar novamente",
@@ -911,7 +919,10 @@
   "charts": {
     "titles": { "portfolio": "Crescimento da carteira", "yield": "Rendimento ao longo do tempo", "risk": "Distribuição de risco", "monthly": "Retornos mensais", "allocation": "Mapa de alocação", "benchmark": "Comparação com referência" },
     "series": { "value": "Valor", "yield": "Rendimento", "allocation": "Alocação", "return": "Retorno", "portfolio": "Carteira" },
-    "empty": { "portfolio": "Sem dados da carteira", "yield": "Sem dados de rendimento", "risk": "Sem dados de risco", "monthly": "Sem dados de retorno mensal", "allocation": "Sem dados de alocação", "benchmark": "Sem dados de referência" }
+    "empty": { "portfolio": "Sem dados da carteira", "yield": "Sem dados de rendimento", "risk": "Sem dados de risco", "monthly": "Sem dados de retorno mensal", "allocation": "Sem dados de alocação", "benchmark": "Sem dados de referência" },
+    "columns": { "month": "Mês", "value": "Valor", "yield": "Rendimento", "riskTier": "Nível de risco", "allocation": "Alocação", "return": "Retorno" },
+    "exporting": "Exportando…",
+    "exportError": "Não foi possível exportar {chart}. Tente novamente."
   },
     "exportPortfolio": "Exportar CSV da Carteira",
     "exportYield": "Exportar CSV de Rendimentos",
@@ -973,6 +984,9 @@
       "downloadDigest": "Baixar resumo da carteira em PDF",
       "resetFilters": "Redefinir filtros",
       "exportData": "Exportar dados de {label}",
+      "exportChartGroup": "Exportar {chart}",
+      "exportChartCsv": "Exportar {chart} como CSV",
+      "exportChartPng": "Exportar {chart} como PNG",
       "fromDate": "Data inicial",
       "toDate": "Data final"
     }

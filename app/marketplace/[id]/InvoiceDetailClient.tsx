@@ -74,6 +74,11 @@ import { PrintLayout, PrintButton } from "@/components/ui/print-layout";
 import { exportInvoiceCalendarIcs } from "@/lib/export";
 import { InvoiceOrderBookDepth } from "@/components/invoice/InvoiceOrderBookDepth";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
+import {
+  formatFundingAmountInput,
+  getFundingSliderConstraints,
+  snapFundingAmount,
+} from "@/lib/funding/partialFill";
 
 export default function InvoiceDetailClient({ id }: { id: string }) {
   const t = useTranslations("invoiceDetail");
@@ -193,6 +198,20 @@ export default function InvoiceDetailClient({ id }: { id: string }) {
     !isSmeOwner;
 
   const amountNum = parseFloat(amount) || 0;
+  // Pool constraints shared by the slider and the funding transaction so every
+  // slider position maps to an on-chain-valid amount (#1183).
+  const fundingSliderLimits = {
+    remainingCapacity: fundingState.remainingCapacity,
+    minTicket: terms.minInvestment,
+    maxTicket: terms.maxInvestment,
+  };
+  const fundingSliderConstraints = getFundingSliderConstraints(fundingSliderLimits);
+  const fundingSliderValue = fundingSliderConstraints
+    ? snapFundingAmount(
+        amountNum > 0 ? amountNum : fundingSliderConstraints.min,
+        fundingSliderLimits,
+      )
+    : 0;
   // Prefer live USDC query; fall back to wallet store balance.
   const usdcBalance =
     typeof queriedUsdcBalance === "number"
@@ -1105,6 +1124,78 @@ export default function InvoiceDetailClient({ id }: { id: string }) {
                             "border-red-500 focus-visible:ring-red-500",
                         )}
                       />
+                      {fundingSliderConstraints && (
+                        <div className="mt-3 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                            <label
+                              htmlFor="funding-amount-slider"
+                              className="font-medium"
+                            >
+                              {t("fundingSlider.label")}
+                            </label>
+                            <span className="font-mono text-zinc-500">
+                              {t("fundingSlider.rangeHint", {
+                                min: formatCurrency(
+                                  fundingSliderConstraints.min,
+                                  metadata.currency,
+                                  true,
+                                ),
+                                step: formatCurrency(
+                                  fundingSliderConstraints.step,
+                                  metadata.currency,
+                                  true,
+                                ),
+                              })}
+                            </span>
+                          </div>
+                          <input
+                            id="funding-amount-slider"
+                            data-testid="funding-amount-slider"
+                            type="range"
+                            min={fundingSliderConstraints.min}
+                            max={fundingSliderConstraints.max}
+                            step={fundingSliderConstraints.step}
+                            value={fundingSliderValue}
+                            onChange={(event) =>
+                              setAmount(
+                                formatFundingAmountInput(
+                                  snapFundingAmount(
+                                    Number(event.target.value),
+                                    fundingSliderLimits,
+                                  ),
+                                ),
+                              )
+                            }
+                            disabled={
+                              funding ||
+                              fundingSliderConstraints.max <= fundingSliderConstraints.min
+                            }
+                            aria-label={t("fundingSlider.label")}
+                            aria-valuetext={formatCurrency(
+                              fundingSliderValue,
+                              metadata.currency,
+                              true,
+                            )}
+                            className="w-full cursor-pointer accent-kora-500 disabled:cursor-not-allowed disabled:opacity-50"
+                          />
+                          <div className="flex justify-between font-mono text-[10px] text-zinc-500">
+                            <span>
+                              {formatCurrency(
+                                fundingSliderConstraints.min,
+                                metadata.currency,
+                                true,
+                              )}
+                            </span>
+                            <span>
+                              {formatCurrency(
+                                fundingSliderConstraints.max,
+                                metadata.currency,
+                                true,
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                       {(inputError || insufficientBalanceMessage) && (
                         <p className="mt-1.5 text-xs text-red-400 font-medium flex items-center gap-1">
                           <AlertTriangle className="h-3 w-3" />{" "}

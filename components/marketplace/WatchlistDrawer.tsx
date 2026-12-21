@@ -5,6 +5,7 @@ import { Bell, BellOff, Star, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useInvoiceStore } from "@/store";
 import { useSettingsStore } from "@/store/settingsStore";
+import { getWatchlistCapacity } from "@/hooks/useWatchlistAlerts";
 import { formatCurrency, formatApr } from "@/lib/utils";
 import { DebtorDisplay } from "@/components/invoice/DebtorDisplay";
 
@@ -31,6 +32,7 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
   const watched = watchedIds
     .map((id) => invoices.find((invoice) => invoice.id === id))
     .filter((invoice): invoice is NonNullable<typeof invoice> => Boolean(invoice));
+  const capacity = getWatchlistCapacity(watchedIds.length);
 
   if (!open) return null;
 
@@ -42,9 +44,35 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
           <div>
             <p className="flex items-center gap-2 text-lg font-semibold"><Star className="h-5 w-5 fill-primary text-primary" /> {t("title")}</p>
             <p className="mt-1 text-xs text-muted-foreground">{t("watchedCount", { count: watched.length })}</p>
+            <p
+              className="mt-0.5 text-[11px] text-muted-foreground"
+              data-testid="watchlist-capacity"
+            >
+              {t("capacityLabel", { count: capacity.count, max: capacity.max })}
+            </p>
           </div>
           <button className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onClose} aria-label={t("closeAriaLabel")}><X className="h-5 w-5" /></button>
         </div>
+        {capacity.atCapacity ? (
+          <div
+            role="status"
+            data-testid="watchlist-limit-notice"
+            className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200"
+          >
+            <p className="font-semibold">{t("limitReachedTitle")}</p>
+            <p className="mt-1 text-amber-200/90">
+              {t("limitReached", { max: capacity.max })}
+            </p>
+            <p className="mt-1 text-amber-200/70">{t("upgradeHint")}</p>
+          </div>
+        ) : capacity.nearCapacity ? (
+          <p
+            data-testid="watchlist-upgrade-hint"
+            className="mt-3 text-[11px] text-amber-300/90"
+          >
+            {t("upgradeHint")}
+          </p>
+        ) : null}
         <div className="flex-1 space-y-3 overflow-y-auto py-4">
           {watched.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">{t("emptyState")}</p> : watched.map((invoice) => (
             <div key={invoice.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">

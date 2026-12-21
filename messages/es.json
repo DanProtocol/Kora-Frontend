@@ -340,6 +340,10 @@
       "closeAriaLabel": "Cerrar lista de seguimiento",
       "title": "Lista de seguimiento",
       "watchedCount": "{count, plural, one {# factura seguida} other {# facturas seguidas}}",
+      "capacityLabel": "{count} de {max} espacios de seguimiento usados",
+      "limitReachedTitle": "Límite de la lista de seguimiento alcanzado",
+      "limitReached": "Puedes seguir hasta {max} facturas. Quita una para añadir otra o mejora tu plan para ampliar la capacidad de la lista de seguimiento.",
+      "upgradeHint": "Mejora tu plan para desbloquear más espacios de seguimiento y alertas prioritarias.",
       "emptyState": "Marca una factura con estrella para seguirla aquí.",
       "raised": "recaudado",
       "unstar": "Quitar estrella de {invoiceNumber}",
@@ -441,6 +445,10 @@
     },
     "hint": {
       "minRemaining": "Mín: ${min} · Capacidad Restante: ${remaining}"
+    },
+    "fundingSlider": {
+      "label": "Deslizador del importe de financiamiento",
+      "rangeHint": "Mín {min} · Paso {step}"
     },
     "ipfsLoadingPreview": "Cargando vista previa del documento…",
     "ipfsRetry": "Reintentar",
@@ -911,7 +919,10 @@
   "charts": {
     "titles": { "portfolio": "Crecimiento de la cartera", "yield": "Rendimiento a lo largo del tiempo", "risk": "Distribución del riesgo", "monthly": "Rendimientos mensuales", "allocation": "Mapa de asignación", "benchmark": "Comparación con referencia" },
     "series": { "value": "Valor", "yield": "Rendimiento", "allocation": "Asignación", "return": "Retorno", "portfolio": "Cartera" },
-    "empty": { "portfolio": "No hay datos de cartera", "yield": "No hay datos de rendimiento", "risk": "No hay datos de riesgo", "monthly": "No hay datos de rendimiento mensual", "allocation": "No hay datos de asignación", "benchmark": "No hay datos de referencia" }
+    "empty": { "portfolio": "No hay datos de cartera", "yield": "No hay datos de rendimiento", "risk": "No hay datos de riesgo", "monthly": "No hay datos de rendimiento mensual", "allocation": "No hay datos de asignación", "benchmark": "No hay datos de referencia" },
+    "columns": { "month": "Mes", "value": "Valor", "yield": "Rendimiento", "riskTier": "Nivel de riesgo", "allocation": "Asignación", "return": "Retorno" },
+    "exporting": "Exportando…",
+    "exportError": "No se pudo exportar {chart}. Inténtalo de nuevo."
   },
     "exportPortfolio": "Exportar CSV de Portafolio",
     "exportYield": "Exportar CSV de Rendimiento",
@@ -968,6 +979,9 @@
       "downloadDigest": "Descargar resumen de portafolio en PDF",
       "resetFilters": "Restablecer filtros",
       "exportData": "Exportar datos de {label}",
+      "exportChartGroup": "Exportar {chart}",
+      "exportChartCsv": "Exportar {chart} como CSV",
+      "exportChartPng": "Exportar {chart} como PNG",
       "fromDate": "Fecha desde",
       "toDate": "Fecha hasta"
     }

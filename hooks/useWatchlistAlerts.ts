@@ -5,8 +5,40 @@ import { useTranslations } from "next-intl";
 import { useFormatters } from "@/hooks/useFormatters";
 import type { Invoice } from "@/types";
 import { useInvoiceStore } from "@/store";
+import { MAX_WATCHLIST_ITEMS } from "@/store/invoiceStore";
 import { useSettingsStore, type NotificationPrefs } from "@/store/settingsStore";
 import { useToast } from "@/hooks/useToast";
+
+export const WATCHLIST_NEAR_CAPACITY_PERCENT = 90;
+
+export interface WatchlistCapacity {
+  count: number;
+  max: number;
+  remaining: number;
+  atCapacity: boolean;
+  nearCapacity: boolean;
+}
+
+/** Capacity snapshot used to show watchlist limit and upgrade messaging (#1184). */
+export function getWatchlistCapacity(
+  watchedCount: number,
+  max = MAX_WATCHLIST_ITEMS
+): WatchlistCapacity {
+  const safeMax = Math.max(1, Math.floor(Number.isFinite(max) ? max : MAX_WATCHLIST_ITEMS));
+  const safeCount = Math.max(
+    0,
+    Math.min(Math.floor(Number.isFinite(watchedCount) ? watchedCount : 0), safeMax)
+  );
+  const remaining = safeMax - safeCount;
+  const nearThreshold = Math.ceil((safeMax * WATCHLIST_NEAR_CAPACITY_PERCENT) / 100);
+  return {
+    count: safeCount,
+    max: safeMax,
+    remaining,
+    atCapacity: remaining === 0,
+    nearCapacity: remaining > 0 && safeCount >= nearThreshold,
+  };
+}
 
 type Snapshot = Pick<Invoice, "status"> & {
   fundingProgress: number;

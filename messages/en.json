@@ -279,6 +279,10 @@
       "closeAriaLabel": "Close watchlist",
       "title": "Watchlist",
       "watchedCount": "{count, plural, one {# watched invoice} other {# watched invoices}}",
+      "capacityLabel": "{count} of {max} watchlist slots used",
+      "limitReachedTitle": "Watchlist limit reached",
+      "limitReached": "You can track up to {max} invoices. Remove one to add another, or upgrade your plan for more watchlist capacity.",
+      "upgradeHint": "Upgrade your plan to unlock more watchlist slots and priority alerts.",
       "emptyState": "Star an invoice to track it here.",
       "raised": "raised",
       "unstar": "Unstar {invoiceNumber}",
@@ -449,6 +453,10 @@
     },
     "hint": {
       "minRemaining": "Min: ${min} · Remaining Capacity: ${remaining}"
+    },
+    "fundingSlider": {
+      "label": "Funding amount slider",
+      "rangeHint": "Min {min} · Step {step}"
     }
   },
   "createInvoice": {
@@ -911,7 +919,10 @@
   "charts": {
     "titles": { "portfolio": "Portfolio growth", "yield": "Yield over time", "risk": "Risk distribution", "monthly": "Monthly returns", "allocation": "Allocation treemap", "benchmark": "Benchmark comparison" },
     "series": { "value": "Value", "yield": "Yield", "allocation": "Allocation", "return": "Return", "portfolio": "Portfolio" },
-    "empty": { "portfolio": "No portfolio data available", "yield": "No yield data available", "risk": "No risk data available", "monthly": "No monthly return data available", "allocation": "No allocation data available", "benchmark": "No benchmark data available" }
+    "empty": { "portfolio": "No portfolio data available", "yield": "No yield data available", "risk": "No risk data available", "monthly": "No monthly return data available", "allocation": "No allocation data available", "benchmark": "No benchmark data available" },
+    "columns": { "month": "Month", "value": "Value", "yield": "Yield", "riskTier": "Risk tier", "allocation": "Allocation", "return": "Return" },
+    "exporting": "Exporting…",
+    "exportError": "Could not export {chart}. Please try again."
   },
     "exportPortfolio": "Export Portfolio CSV",
     "exportYield": "Export Yield CSV",
@@ -941,6 +952,9 @@
       "downloadDigest": "Download portfolio PDF digest",
       "resetFilters": "Reset filters",
       "exportData": "Export {label} data",
+      "exportChartGroup": "Export {chart}",
+      "exportChartCsv": "Export {chart} as CSV",
+      "exportChartPng": "Export {chart} as PNG",
       "fromDate": "From date",
       "toDate": "To date"
     },
