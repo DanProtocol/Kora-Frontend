@@ -659,6 +659,8 @@ sequenceDiagram
     end
 ```
 
+Before a PDF reaches VirusTotal or Pinata, its client filename is normalized by `normalizeUploadFilename` (`lib/uploadFilename.ts`): markup and control characters are stripped with `sanitizeInput`, only the last path segment is kept, the name is capped at 100 characters (Unicode preserved) and a single `.pdf` suffix is forced. Empty results fall back to `upload.pdf`.
+
 #### Step-by-Step Flow
 
 1. **CSRF & Header Extraction:** Validate CSRF token via `lib/csrf.ts`. Extract client IP from the first address in `x-forwarded-for` (falling back to `127.0.0.1`).

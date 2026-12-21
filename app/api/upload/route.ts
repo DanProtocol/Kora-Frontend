@@ -1,5 +1,6 @@
 import { resolveClientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
+import { normalizeUploadFilename } from "@/lib/uploadFilename";
 import { Buffer } from "node:buffer";
 import { sanitizeInput, sanitizeIpfsMetadata, verifyUploadToken } from "@/lib/security";
 import { logger } from "@/lib/logger";
@@ -263,7 +264,7 @@ export async function POST(req: NextRequest) {
       if (magic !== "%PDF-") return NextResponse.json({ error: "Invalid PDF file", code: "invalid_file", requestId }, { status: 400 });
 
       // Virus scan (optional)
-      const filename = file.name || "upload.pdf";
+      const filename = normalizeUploadFilename(file.name);
       const scan = await virusScan(buffer, filename);
       if (!scan.ok) {
         logger.warn("[pinata-proxy] virus scan rejected upload", { requestId, route: "/api/upload", error: scan.error, stats: scan.stats });
