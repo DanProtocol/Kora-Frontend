@@ -532,7 +532,9 @@
         "ipfsPin": "تثبيت IPFS",
         "onChainMint": "السك على السلسلة",
         "pinDescription": "جارٍ تثبيت مستند الفاتورة على IPFS. يثبت ذلك تجزئة المستند على السلسلة.",
-        "chainDescription": "جارٍ بناء ومحاكاة معاملة السك في Soroban."
+        "chainDescription": "جارٍ بناء ومحاكاة معاملة السك في Soroban.",
+        "cancel": "إلغاء الرفع",
+        "cancelAriaLabel": "إلغاء رفع ملف PDF الجاري"
       },
       "ipfsUnavailable": {
         "title": "تخزين IPFS غير متاح مؤقتًا.",
@@ -554,7 +556,8 @@
         "required": "يرجى رفع ملف PDF للفاتورة قبل السك.",
         "virusScanRejected": "تم رفض الملف بواسطة فحص الأمان",
         "virusScanRejectedDescription": "{reason} يرجى تحديد ملف مختلف والمحاولة مرة أخرى.",
-        "virusScanInfo": "تعرف على المزيد حول فحص الأمان الخاص بنا"
+        "virusScanInfo": "تعرف على المزيد حول فحص الأمان الخاص بنا",
+        "cancelled": "تم إلغاء الرفع."
       }
     },
     "review": {
@@ -635,6 +638,9 @@
     "connectDesc": "ربط المحفظة لعرض فواتيرك وإدارتها",
     "repaymentDue": "موعد السداد قريب",
     "repaymentDueDesc": "لديك فواتير تقترب من تاريخ سدادها. تأكد من وجود رصيد USDC كافٍ.",
+    "agingTable": {
+      "title": "تقادم المستحقات"
+    },
     "stats": {
       "totalFinanced": "إجمالي الممول",
       "activeInvoices": "الفواتير النشطة",

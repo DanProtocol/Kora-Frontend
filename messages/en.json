@@ -534,7 +534,9 @@
         "ipfsPin": "IPFS Pin",
         "onChainMint": "On-chain Mint",
         "pinDescription": "Pinning your invoice document to IPFS. This anchors the document hash on-chain.",
-        "chainDescription": "Building and simulating the Soroban mint transaction."
+        "chainDescription": "Building and simulating the Soroban mint transaction.",
+        "cancel": "Cancel upload",
+        "cancelAriaLabel": "Cancel the in-progress PDF upload"
       },
       "ipfsUnavailable": {
         "title": "IPFS storage is temporarily unavailable.",
@@ -556,7 +558,8 @@
         "required": "Please upload the invoice PDF before minting.",
         "virusScanRejected": "File rejected by security scan",
         "virusScanRejectedDescription": "{reason} Please select a different file and try again.",
-        "virusScanInfo": "Learn more about our security scanning"
+        "virusScanInfo": "Learn more about our security scanning",
+        "cancelled": "Upload cancelled."
       }
     },
     "review": {
@@ -637,6 +640,9 @@
     "connectDesc": "Connect to view and manage your invoices",
     "repaymentDue": "Repayment Due Soon",
     "repaymentDueDesc": "You have invoices approaching their repayment date. Ensure sufficient USDC balance.",
+    "agingTable": {
+      "title": "Receivables Aging"
+    },
     "stats": {
       "totalFinanced": "Total Financed",
       "activeInvoices": "Active Invoices",

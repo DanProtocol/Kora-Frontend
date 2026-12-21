@@ -534,7 +534,9 @@
         "ipfsPin": "Pin IPFS",
         "onChainMint": "Criação on-chain",
         "pinDescription": "Fixando o documento da fatura no IPFS. Isso ancora o hash do documento na blockchain.",
-        "chainDescription": "Construindo e simulando a transação de criação no Soroban."
+        "chainDescription": "Construindo e simulando a transação de criação no Soroban.",
+        "cancel": "Cancelar envio",
+        "cancelAriaLabel": "Cancelar o envio de PDF em andamento"
       },
       "ipfsUnavailable": {
         "title": "O armazenamento IPFS está temporariamente indisponível.",
@@ -556,7 +558,8 @@
         "required": "Por favor, envie o PDF da fatura antes de criar o token.",
         "virusScanRejected": "Arquivo rejeitado pela verificação de segurança",
         "virusScanRejectedDescription": "{reason} Por favor, selecione um arquivo diferente e tente novamente.",
-        "virusScanInfo": "Saiba mais sobre nossa verificação de segurança"
+        "virusScanInfo": "Saiba mais sobre nossa verificação de segurança",
+        "cancelled": "Envio cancelado."
       }
     },
     "review": {
@@ -637,6 +640,9 @@
     "connectDesc": "Conecte para visualizar e gerenciar suas faturas",
     "repaymentDue": "Reembolso Próximo do Vencimento",
     "repaymentDueDesc": "Você tem faturas se aproximando da data de reembolso. Certifique-se de ter saldo suficiente de USDC.",
+    "agingTable": {
+      "title": "Envelhecimento de recebíveis"
+    },
     "stats": {
       "totalFinanced": "Total Financiado",
       "activeInvoices": "Faturas Ativas",

@@ -94,6 +94,7 @@ import type { ColumnDef } from "@/types/table";
 import EmptyState from "@/components/ui/EmptyState";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import ShareInvoiceButton from "@/components/invoice/ShareInvoiceButton";
+import { ReceivablesAgingTable } from "@/components/dashboard/ReceivablesAgingTable";
 import { buildSmeInvoiceCsvRows, exportCsv } from "@/lib/export";
 
 // Filter values in display order. Labels resolve from
@@ -778,6 +779,22 @@ export default function SMEDashboardPage() {
           )}
         </div>
       </div>
+
+      {/* ── Receivables Aging Table (Issues #1205, #1208) ─────────────────────
+          Keyboard-sortable: click or Enter/Space on any column header to cycle
+          asc → desc → unsorted. aria-sort keeps screen readers in sync. */}
+      {allMyInvoices.length > 0 && (
+        <div className="mt-8">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("agingTable.title" as Parameters<typeof t>[0])}</CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-6">
+              <ReceivablesAgingTable invoices={allMyInvoices} />
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <RepaymentDialog
         invoice={repayTarget}

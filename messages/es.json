@@ -534,7 +534,9 @@
         "ipfsPin": "Anclaje IPFS",
         "onChainMint": "Acuñación en cadena",
         "pinDescription": "Anclando tu documento de factura en IPFS. Esto fija el hash del documento en la cadena.",
-        "chainDescription": "Construyendo y simulando la transacción de acuñación de Soroban."
+        "chainDescription": "Construyendo y simulando la transacción de acuñación de Soroban.",
+        "cancel": "Cancelar carga",
+        "cancelAriaLabel": "Cancelar la carga de PDF en curso"
       },
       "ipfsUnavailable": {
         "title": "El almacenamiento IPFS no está disponible temporalmente.",
@@ -556,7 +558,8 @@
         "required": "Por favor sube el PDF de la factura antes de acuñar.",
         "virusScanRejected": "Archivo rechazado por escaneo de seguridad",
         "virusScanRejectedDescription": "{reason} Por favor selecciona un archivo diferente e intenta de nuevo.",
-        "virusScanInfo": "Obtén más información sobre nuestro escaneo de seguridad"
+        "virusScanInfo": "Obtén más información sobre nuestro escaneo de seguridad",
+        "cancelled": "Carga cancelada."
       }
     },
     "review": {
@@ -637,6 +640,9 @@
     "connectDesc": "Conéctate para ver y gestionar tus facturas",
     "repaymentDue": "Pago Próximo a Vencer",
     "repaymentDueDesc": "Tienes facturas próximas a su fecha de pago. Asegúrate de tener saldo suficiente de USDC.",
+    "agingTable": {
+      "title": "Antigüedad de cuentas por cobrar"
+    },
     "stats": {
       "totalFinanced": "Total Financiado",
       "activeInvoices": "Facturas Activas",

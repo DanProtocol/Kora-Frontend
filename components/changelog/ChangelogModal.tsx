@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import DOMPurify from "dompurify";
 import { Sparkles, Bug, AlertTriangle, List, X, Tag } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,19 @@ import {
 import { Button } from "@/components/ui/button";
 
 const APP_VERSION = "0.1.0"; // Keep in sync with package.json
+
+/**
+ * Sanitize a changelog entry string before display (Issue #1207).
+ * Strips all HTML tags and attributes — changelog items should be plain text,
+ * never raw HTML or markdown-with-script-tags from an untrusted CHANGELOG.md.
+ * Returns the sanitized plain-text string; falls back to the raw value when
+ * DOMPurify is unavailable (SSR / test environments).
+ */
+function sanitizeEntry(raw: string): string {
+  if (typeof window === "undefined") return raw;
+  // ALLOWED_TAGS: [] + FORCE_BODY strips every element, leaving only text nodes.
+  return DOMPurify.sanitize(raw, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] });
+}
 
 const SECTION_CONFIG: Record<
   ChangelogSection["type"],
@@ -62,14 +76,14 @@ function ReleaseCard({
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <Tag className="h-4 w-4 text-primary" aria-hidden="true" />
-        <span className="font-semibold text-foreground">v{release.version}</span>
+        <span className="font-semibold text-foreground">v{sanitizeEntry(release.version)}</span>
         {isLatest && (
           <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
             {latestLabel}
           </span>
         )}
         {release.date && (
-          <span className="ml-auto text-xs text-muted-foreground">{release.date}</span>
+          <span className="ml-auto text-xs text-muted-foreground">{sanitizeEntry(release.date)}</span>
         )}
       </div>
 
@@ -92,7 +106,7 @@ function ReleaseCard({
                 {section.items.map((item, j) => (
                   <li key={j} className="flex items-start gap-2 text-sm text-foreground">
                     <span className={cn("mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full", cfg.color.replace("text-", "bg-"))} aria-hidden="true" />
-                    {item}
+                    {sanitizeEntry(item)}
                   </li>
                 ))}
               </ul>
