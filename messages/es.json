@@ -1183,6 +1183,8 @@
     "descriptionDefault": "Prueba que eres dueño de esta billetera firmando un mensaje. Sin transacciones ni tarifas de gas.",
     "messageToSign": "Mensaje a firmar:",
     "challengeLabel": "Mensaje de desafío a firmar",
+    "challengeExpiresIn": "El desafío expira en {time}",
+    "challengeExpired": "Este desafío ha expirado. Cierra e inténtalo de nuevo para obtener uno nuevo.",
     "sessionExpiresIn": "La sesión expira en {time}",
     "signAndVerify": "Firmar y Verificar",
     "verifying": "Verificando…",

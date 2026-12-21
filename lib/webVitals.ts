@@ -14,6 +14,7 @@
 
 import type { NextWebVitalsMetric } from "next/app";
 import { getCsrfToken } from "@/lib/csrfClient";
+import { env } from "@/lib/env";
 
 // ─── Thresholds ───────────────────────────────────────────────────────────────
 
@@ -282,6 +283,12 @@ export function handleWebVital(metric: NextWebVitalsMetric): void {
   if (process.env.NODE_ENV === "development") {
     logVitalToConsole(metric);
   } else {
-    sendVitalToEndpoint(metric);
+    // Probabilistic sampling: skip this metric if a random roll exceeds the
+    // configured rate. NEXT_PUBLIC_VITALS_SAMPLE_RATE=0.1 sends ~10 % of page
+    // loads to /api/vitals, keeping ingest volume in check (#1212).
+    const sampleRate = env.NEXT_PUBLIC_VITALS_SAMPLE_RATE;
+    if (Math.random() <= sampleRate) {
+      sendVitalToEndpoint(metric);
+    }
   }
 }

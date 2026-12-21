@@ -12,6 +12,8 @@ import { useWallet } from "@/hooks/useWallet";
 import { VerificationModal } from "./VerificationModal";
 import { VERIFICATION_EXPIRY_MS } from "@/store/walletStore";
 import { setCsrfWalletAddress } from "@/lib/csrfClient";
+import { getCsrfToken } from "@/lib/csrfClient";
+import { NONCE_TTL_MS } from "@/app/api/auth/challenge/store";
 
 interface VerificationContextType {
   requireVerification: (actionType: string) => Promise<void>;
@@ -44,6 +46,9 @@ export function VerificationProvider({ children }: { children: ReactNode }) {
   const [challengeMessage, setChallengeMessage] = useState<string | undefined>(
     undefined
   );
+  const [challengeExpiresAt, setChallengeExpiresAt] = useState<number | undefined>(
+    undefined
+  );
   const [verificationPromise, setVerificationPromise] = useState<{
     resolve: () => void;
     reject: (reason: Error) => void;
@@ -55,14 +60,24 @@ export function VerificationProvider({ children }: { children: ReactNode }) {
 
   const fetchFreshChallenge = useCallback(async (): Promise<string | null> => {
     try {
-      const challenge = await wallet.requestChallenge();
-      setChallengeMessage(challenge);
-      return challenge;
+      const csrfToken = await getCsrfToken();
+      const res = await fetch("/api/auth/challenge", {
+        method: "POST",
+        headers: { "x-kora-csrf": csrfToken },
+      });
+      if (!res.ok) throw new Error("Failed to request challenge");
+      const data: { challenge: string; timestamp: number; nonce: string } = await res.json();
+      setChallengeMessage(data.challenge);
+      // Derive expiry from the server-issued timestamp so the countdown
+      // reflects the actual nonce TTL rather than a client-side estimate (#1215).
+      setChallengeExpiresAt(data.timestamp + NONCE_TTL_MS);
+      return data.challenge;
     } catch {
       setChallengeMessage(undefined);
+      setChallengeExpiresAt(undefined);
       return null;
     }
-  }, [wallet]);
+  }, []);
 
   const requireVerification = useCallback(
     async (type: string): Promise<void> => {
@@ -91,6 +106,7 @@ export function VerificationProvider({ children }: { children: ReactNode }) {
       await wallet.verifyOwnership();
       setIsOpen(false);
       setChallengeMessage(undefined);
+      setChallengeExpiresAt(undefined);
       verificationPromise?.resolve();
       setVerificationPromise(null);
     } catch (err) {
@@ -117,6 +133,7 @@ export function VerificationProvider({ children }: { children: ReactNode }) {
   const handleCancel = useCallback(() => {
     setIsOpen(false);
     setChallengeMessage(undefined);
+    setChallengeExpiresAt(undefined);
     verificationPromise?.reject(new Error("Verification cancelled"));
     setVerificationPromise(null);
   }, [verificationPromise]);
@@ -142,6 +159,7 @@ export function VerificationProvider({ children }: { children: ReactNode }) {
         error={error ?? undefined}
         actionType={actionType}
         challengeMessage={challengeMessage}
+        challengeExpiresAt={challengeExpiresAt}
         sessionExpiresAt={
           wallet.isVerified && wallet.verifiedAt
             ? wallet.verifiedAt + VERIFICATION_EXPIRY_MS

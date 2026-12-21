@@ -618,13 +618,25 @@ export function AddressBook({ onClose, onSelect }: { onClose?: () => void; onSel
                           {entry.label || truncateAddress(entry.address, 8)}
                         </span>
                         {entry.signedLabel && verifySignedLabel(entry.signedLabel) && (
-                          <span className="text-green-500 shrink-0" title={t("verifiedLabel")}>
-                            <ShieldCheck className="h-4 w-4" />
+                          <span
+                            className="inline-flex items-center gap-0.5 text-green-500 shrink-0"
+                            title={t("verifiedLabel")}
+                            aria-label={t("verifiedLabel")}
+                            role="img"
+                          >
+                            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                            <span className="sr-only">{t("verifiedLabel")}</span>
                           </span>
                         )}
                         {entry.signedLabel && !verifySignedLabel(entry.signedLabel) && (
-                          <span className="text-yellow-500 shrink-0" title={t("unverifiedLabel")}>
-                            <Shield className="h-4 w-4" />
+                          <span
+                            className="inline-flex items-center gap-0.5 text-yellow-500 shrink-0"
+                            title={t("unverifiedLabel")}
+                            aria-label={t("unverifiedLabel")}
+                            role="img"
+                          >
+                            <Shield className="h-4 w-4" aria-hidden="true" />
+                            <span className="sr-only">{t("unverifiedLabel")}</span>
                           </span>
                         )}
                         {onSelect && (

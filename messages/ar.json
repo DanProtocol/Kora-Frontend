@@ -1181,6 +1181,8 @@
     "descriptionDefault": "أثبت ملكيتك لهذه المحفظة بتوقيع رسالة. دون معاملات أو رسوم غاز.",
     "messageToSign": "الرسالة المراد توقيعها:",
     "challengeLabel": "رسالة التحدي المراد توقيعها",
+    "challengeExpiresIn": "ينتهي التحدي خلال {time}",
+    "challengeExpired": "انتهت صلاحية هذا التحدي. أغلق وحاول مرة أخرى للحصول على تحدٍّ جديد.",
     "sessionExpiresIn": "تنتهي الجلسة خلال {time}",
     "signAndVerify": "توقيع والتحقق",
     "verifying": "جارٍ التحقق…",

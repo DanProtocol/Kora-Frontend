@@ -1183,6 +1183,8 @@
     "descriptionDefault": "Prove you own this wallet by signing a message. No transaction or gas fees.",
     "messageToSign": "Message to sign:",
     "challengeLabel": "Challenge message to be signed",
+    "challengeExpiresIn": "Challenge expires in {time}",
+    "challengeExpired": "This challenge has expired. Close and try again to get a fresh one.",
     "sessionExpiresIn": "Session expires in {time}",
     "signAndVerify": "Sign & Verify",
     "verifying": "Verifying…",

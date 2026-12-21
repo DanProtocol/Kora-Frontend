@@ -161,6 +161,26 @@ const clientSchema = z.object({
       message: "Market fee must be between 0 and 10000 bps",
     })
     .default("25"),
+
+  /**
+   * Fraction of page loads on which Web Vitals are sampled and sent to
+   * /api/vitals. Must be between 0 (disabled) and 1 (every load).
+   * Defaults to 1 in development and 0.1 (10 %) in production so the pipeline
+   * stays below typical analytics quotas without losing representative data.
+   *
+   * Privacy impact: a lower rate reduces the number of URL-shape records
+   * ingested per user session. See docs/vitals-privacy.md for the full
+   * redaction contract and sampling rationale.
+   *
+   * @example NEXT_PUBLIC_VITALS_SAMPLE_RATE=0.05  # 5 % of loads
+   */
+  NEXT_PUBLIC_VITALS_SAMPLE_RATE: z
+    .string()
+    .transform((v) => parseFloat(v))
+    .refine((v) => Number.isFinite(v) && v >= 0 && v <= 1, {
+      message: "NEXT_PUBLIC_VITALS_SAMPLE_RATE must be a number between 0 and 1",
+    })
+    .default(process.env.NODE_ENV === "production" ? "0.1" : "1"),
 });
 
 // ─── Server-only schema ───────────────────────────────────────────────────────
@@ -211,6 +231,8 @@ const clientEnv = {
     process.env.NEXT_PUBLIC_SECONDARY_PROTOCOL_FEE_BPS,
   NEXT_PUBLIC_SECONDARY_MARKET_FEE_BPS:
     process.env.NEXT_PUBLIC_SECONDARY_MARKET_FEE_BPS,
+  NEXT_PUBLIC_VITALS_SAMPLE_RATE:
+    process.env.NEXT_PUBLIC_VITALS_SAMPLE_RATE,
 };
 
 // ─── Parse & validate ─────────────────────────────────────────────────────────

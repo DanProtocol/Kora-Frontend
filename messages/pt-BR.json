@@ -1188,6 +1188,8 @@
     "descriptionDefault": "Prove que você é dono desta carteira assinando uma mensagem. Sem transações ou taxas de gas.",
     "messageToSign": "Mensagem para assinar:",
     "challengeLabel": "Mensagem de desafio a ser assinada",
+    "challengeExpiresIn": "O desafio expira em {time}",
+    "challengeExpired": "Este desafio expirou. Feche e tente novamente para obter um novo.",
     "sessionExpiresIn": "A sessão expira em {time}",
     "signAndVerify": "Assinar e Verificar",
     "verifying": "Verificando…",

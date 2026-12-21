@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef } from "react";
-import { X } from "lucide-react";
+import { X, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface BottomSheetProps {
@@ -9,6 +9,8 @@ interface BottomSheetProps {
   onOpenChange: (open: boolean) => void;
   title?: string;
   children: React.ReactNode;
+  /** Accessible label for the swipe-to-dismiss handle. Defaults to "Drag to close" */
+  dragHandleLabel?: string;
 }
 
 /**
@@ -31,6 +33,7 @@ export function BottomSheet({
   onOpenChange,
   title,
   children,
+  dragHandleLabel = "Drag to close",
 }: BottomSheetProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -131,6 +134,7 @@ export function BottomSheet({
           role="dialog"
           aria-modal="true"
           aria-labelledby={title ? titleId : undefined}
+          aria-describedby="bottom-sheet-close-hint"
           tabIndex={-1}
           className={cn(
             "relative z-50 w-full rounded-t-[32px] border border-zinc-900 bg-zinc-950 p-6 shadow-2xl shadow-black/40",
@@ -138,21 +142,31 @@ export function BottomSheet({
             "animate-in slide-in-from-bottom-5 duration-300"
           )}
         >
-          {/* Drag handle — touch target for swipe-to-dismiss */}
-          <div
+          {/* Drag handle — touch target for swipe-to-dismiss.
+              Also a focusable button so keyboard/AT users have a close
+              alternative that does not rely solely on the gesture (#1213). */}
+          <button
+            type="button"
             data-testid="bottom-sheet-drag-handle"
-            aria-hidden="true"
+            aria-label={dragHandleLabel}
+            onClick={() => onOpenChange(false)}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="mx-auto mb-4 h-1 w-10 rounded-full bg-zinc-700 cursor-grab active:cursor-grabbing"
-          />
+            className="mx-auto mb-4 flex flex-col items-center gap-0.5 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 rounded-sm"
+          >
+            <span className="h-1 w-10 rounded-full bg-zinc-700" aria-hidden="true" />
+            <ChevronDown className="h-3 w-3 text-zinc-600" aria-hidden="true" />
+          </button>
+
+          {/* Visually hidden description for screen readers — describes close affordances (#1213) */}
+          <span id="bottom-sheet-close-hint" className="sr-only">
+            Press Escape or activate the drag handle button to close this panel.
+          </span>
 
           {/* Header with title and close button */}
           {title && (
             <div
               className="flex items-center justify-between border-b border-zinc-900 pb-4 mb-6"
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
             >
               <h2 id={titleId} className="text-md font-bold text-zinc-150">{title}</h2>
               <button
