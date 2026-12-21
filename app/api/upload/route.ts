@@ -1,3 +1,4 @@
+import { resolveClientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { Buffer } from "node:buffer";
 import { verifyUploadToken } from "@/lib/security";
@@ -151,8 +152,7 @@ export async function POST(req: NextRequest) {
   if (csrfError) return csrfError;
 
   // 1. IP rate limiting (10 req/min)
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  const clientIp = forwardedFor ? forwardedFor.split(",")[0].trim() : "127.0.0.1";
+  const clientIp = resolveClientIp(req.headers);
   const limitResult = checkIpRateLimit(clientIp);
   if (!limitResult.allowed) {
     return NextResponse.json(

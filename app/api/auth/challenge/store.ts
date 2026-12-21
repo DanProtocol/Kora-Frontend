@@ -51,7 +51,7 @@ export const MAX_NONCES = 500;
  */
 export const NONCE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-const nonceStore = new Map<string, { used: boolean; createdAt: number }>();
+const nonceStore = new Map<string, { used: boolean; createdAt: number; publicKey: string }>();
 
 /**
  * Remove nonces whose TTL has elapsed.
@@ -88,14 +88,14 @@ function evictOldestNonces(): void {
   }
 }
 
-export function generateNonceChallenge(): ChallengeResponse {
+export function generateNonceChallenge(publicKey: string): ChallengeResponse {
   evictStaleNonces();
   evictOldestNonces();
 
   const nonce = randomBytes(32).toString("hex");
   const timestamp = Date.now();
-  const challenge = `Kora Protocol authentication: ${timestamp}:${nonce}`;
-  nonceStore.set(nonce, { used: false, createdAt: timestamp });
+  const challenge = `Kora Protocol authentication: ${publicKey}:${timestamp}:${nonce}`;
+  nonceStore.set(nonce, { used: false, createdAt: timestamp, publicKey });
   return { challenge, timestamp, nonce };
 }
 
@@ -111,6 +111,11 @@ export function consumeNonce(nonce: string): boolean {
 
   entry.used = true;
   return true;
+}
+
+/** Public key the nonce was issued to, or undefined if unknown. */
+export function getNonceOwner(nonce: string): string | undefined {
+  return nonceStore.get(nonce)?.publicKey;
 }
 
 export function nonceExists(nonce: string): boolean {

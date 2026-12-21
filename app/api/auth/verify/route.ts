@@ -3,7 +3,7 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 import { logger } from "@/lib/logger";
 import { verifyCsrf } from "@/lib/csrf";
 import { markWalletVerified } from "@/lib/verifiedSessions";
-import { consumeNonce, nonceExists } from "../challenge/store";
+import { consumeNonce, getNonceOwner, nonceExists } from "../challenge/store";
 
 interface VerifyRequest {
   challenge: string;
@@ -15,6 +15,7 @@ interface VerifyResponse {
   verified: boolean;
   expiresAt: number;
   message?: string;
+  code?: string;
 }
 
 /**
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<VerifyRes
     // Extract timestamp and nonce from challenge format:
     // "Kora Protocol authentication: {timestamp}:{nonce}"
     const challengeMatch = challenge.match(
-      /^Kora Protocol authentication: (\d+):([a-f0-9]+)$/
+      /^Kora Protocol authentication: (G[A-Z2-7]{55}):(\d+):([a-f0-9]+)$/
     );
     if (!challengeMatch) {
       return NextResponse.json({
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<VerifyRes
       });
     }
 
-    const [, timestampStr, nonce] = challengeMatch;
+    const [, challengeKey, timestampStr, nonce] = challengeMatch;
     const challengeTimestamp = parseInt(timestampStr, 10);
     const now = Date.now();
     const CHALLENGE_MAX_AGE = 5 * 60 * 1000; // 5 minutes
@@ -86,12 +87,27 @@ export async function POST(request: NextRequest): Promise<NextResponse<VerifyRes
       });
     }
 
+    // Wallet binding: the nonce must be redeemed by the key it was issued to.
+    // The nonce is consumed either way so a mismatch cannot be retried.
+    const ownerMatches =
+      getNonceOwner(nonce) === publicKey && challengeKey === publicKey;
+
     if (!consumeNonce(nonce)) {
       logger.warn("Replay attack detected: nonce already used", { requestId, route: "/api/auth/verify" });
       return NextResponse.json({
         verified: false,
         expiresAt: 0,
         message: "Challenge already used. Please request a new challenge.",
+      });
+    }
+
+    if (!ownerMatches) {
+      logger.warn("Challenge nonce redeemed by a different public key", { requestId, route: "/api/auth/verify" });
+      return NextResponse.json({
+        verified: false,
+        expiresAt: 0,
+        code: "PUBLIC_KEY_MISMATCH",
+        message: "Challenge was not issued to this public key",
       });
     }
 

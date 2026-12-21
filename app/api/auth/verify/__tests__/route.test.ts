@@ -33,7 +33,7 @@ function signChallenge(challenge: string): string {
 /** Build a challenge string in the exact format the route produces. */
 function buildChallenge(ts = Date.now()): string {
   const nonce = crypto.randomUUID().replace(/-/g, "");
-  return `Kora Protocol authentication: ${ts}:${nonce}`;
+  return `Kora Protocol authentication: ${publicKey}:${ts}:${nonce}`;
 }
 
 /** Build a CSRF-passing POST request with a JSON body. */
@@ -240,5 +240,44 @@ describe("POST /api/auth/verify", () => {
     await POST(makeRequest({ challenge, signature: badSig, publicKey }));
 
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  // ── Wallet binding (#1332) ────────────────────────────────────────────────
+
+  it("verifies when the key matches the one the nonce was issued to", async () => {
+    const { generateNonceChallenge } = await import("../../challenge/store");
+    const { POST } = await import("../route");
+    const { challenge } = generateNonceChallenge(publicKey);
+    const res = await POST(
+      makeRequest({ challenge, signature: signChallenge(challenge), publicKey }),
+    );
+    expect((await res.json()).verified).toBe(true);
+  });
+
+  it("rejects with PUBLIC_KEY_MISMATCH when another key redeems the nonce, and burns the nonce", async () => {
+    const { generateNonceChallenge } = await import("../../challenge/store");
+    const { POST } = await import("../route");
+    const attacker = StellarSdk.Keypair.random();
+    const { challenge } = generateNonceChallenge(publicKey);
+    const attackerSig = Buffer.from(
+      attacker.sign(Buffer.from(challenge, "utf-8")),
+    ).toString("base64");
+
+    const bad = await (
+      await POST(
+        makeRequest({ challenge, signature: attackerSig, publicKey: attacker.publicKey() }),
+      )
+    ).json();
+    expect(bad.verified).toBe(false);
+    expect(bad.code).toBe("PUBLIC_KEY_MISMATCH");
+
+    // Nonce is single-use even after a mismatch: the rightful owner can't reuse it.
+    const retry = await (
+      await POST(
+        makeRequest({ challenge, signature: signChallenge(challenge), publicKey }),
+      )
+    ).json();
+    expect(retry.verified).toBe(false);
+    expect(retry.message).toMatch(/already used/i);
   });
 });

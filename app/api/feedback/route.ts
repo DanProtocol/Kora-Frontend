@@ -1,3 +1,4 @@
+import { resolveClientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { verifyCsrf } from "@/lib/csrf";
@@ -40,9 +41,7 @@ const rateLimitStore = new Map<string, RateLimitEntry>();
 
 function getClientKey(req: NextRequest, walletAddress?: string | null): string {
   if (walletAddress) return `wallet:${walletAddress.toLowerCase()}`;
-  const forwarded = req.headers.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
-  return `ip:${ip}`;
+  return `ip:${resolveClientIp(req.headers)}`;
 }
 
 /**

@@ -330,6 +330,13 @@ NEXT_PUBLIC_TOKEN_CONTRACT_ID=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2H
 NEXT_PUBLIC_IPFS_GATEWAY=https://gateway.pinata.cloud/ipfs
 PINATA_JWT=your_pinata_jwt_token
 
+# Trusted reverse proxies in front of the app (integer 0-10, default 1).
+# /api/upload, /api/feedback and /api/csp-report rate-limit by the client IP
+# taken that many entries from the right of x-forwarded-for (spoofed leftmost
+# entries are ignored). If no IP can be resolved, a per-request-unique key is
+# used (never a shared bucket). Invalid values throw ClientIpConfigError.
+TRUSTED_PROXY_HOPS=1
+
 # Feature Flags
 NEXT_PUBLIC_ENABLE_MOCK_DATA=true   # Set to false for live on-chain calls
                                     # Mock upload tokens (mock_*) work only when NODE_ENV is not production

@@ -9,9 +9,11 @@
  *  5. evictStaleNonces — removes only expired entries, leaves fresh ones.
  */
 
+import * as StellarSdk from "@stellar/stellar-sdk";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   generateNonceChallenge,
+  getNonceOwner,
   consumeNonce,
   evictStaleNonces,
   nonceExists,
@@ -42,26 +44,28 @@ afterEach(() => {
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
+const KEY = StellarSdk.Keypair.random().publicKey();
+
 describe("generateNonceChallenge", () => {
   it("returns a correctly structured challenge", () => {
-    const { challenge, timestamp, nonce } = generateNonceChallenge();
+    const { challenge, timestamp, nonce } = generateNonceChallenge(KEY);
 
     expect(challenge).toMatch(
-      /^Kora Protocol authentication: \d+:[0-9a-f]{64}$/
+      new RegExp(`^Kora Protocol authentication: ${KEY}:\\d+:[0-9a-f]{64}$`)
     );
 
-    const embedded = parseInt(challenge.split(": ")[1].split(":")[0], 10);
+    const embedded = parseInt(challenge.split(":")[2], 10);
     expect(embedded).toBe(timestamp);
     expect(nonce).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("stores the nonce so it can be consumed", () => {
-    const { nonce } = generateNonceChallenge();
+    const { nonce } = generateNonceChallenge(KEY);
     expect(nonceExists(nonce)).toBe(true);
   });
 
   it("generates unique nonces on each call", () => {
-    const nonces = Array.from({ length: 10 }, () => generateNonceChallenge().nonce);
+    const nonces = Array.from({ length: 10 }, () => generateNonceChallenge(KEY).nonce);
     const unique = new Set(nonces);
     expect(unique.size).toBe(10);
   });
@@ -69,7 +73,7 @@ describe("generateNonceChallenge", () => {
 
 describe("evictStaleNonces", () => {
   it("removes entries whose TTL has elapsed", () => {
-    const { nonce } = generateNonceChallenge();
+    const { nonce } = generateNonceChallenge(KEY);
     expect(_storeSizeForTests()).toBe(1);
 
     // Advance past TTL
@@ -81,7 +85,7 @@ describe("evictStaleNonces", () => {
   });
 
   it("retains entries that are still within TTL", () => {
-    const { nonce } = generateNonceChallenge();
+    const { nonce } = generateNonceChallenge(KEY);
 
     // Advance but stay within TTL
     advanceTime(NONCE_TTL_MS - 1_000);
@@ -91,13 +95,13 @@ describe("evictStaleNonces", () => {
   });
 
   it("removes expired but keeps fresh entries when both exist", () => {
-    const { nonce: old } = generateNonceChallenge();
+    const { nonce: old } = generateNonceChallenge(KEY);
 
     // Advance so the first nonce is stale
     advanceTime(NONCE_TTL_MS + 1);
 
     // Generate a fresh nonce at the new (later) time
-    const { nonce: fresh } = generateNonceChallenge();
+    const { nonce: fresh } = generateNonceChallenge(KEY);
 
     // The generate call ran evictStaleNonces internally already;
     // calling it again should not change anything.
@@ -109,11 +113,11 @@ describe("evictStaleNonces", () => {
 
   it("is called automatically inside generateNonceChallenge", () => {
     // Create and immediately expire one nonce
-    const { nonce: stale } = generateNonceChallenge();
+    const { nonce: stale } = generateNonceChallenge(KEY);
     advanceTime(NONCE_TTL_MS + 1);
 
     // Generating a new nonce triggers eviction internally
-    generateNonceChallenge();
+    generateNonceChallenge(KEY);
 
     expect(nonceExists(stale)).toBe(false);
   });
@@ -121,12 +125,12 @@ describe("evictStaleNonces", () => {
 
 describe("consumeNonce", () => {
   it("returns true and marks nonce used on first call", () => {
-    const { nonce } = generateNonceChallenge();
+    const { nonce } = generateNonceChallenge(KEY);
     expect(consumeNonce(nonce)).toBe(true);
   });
 
   it("returns false on a second call with the same nonce (single-use)", () => {
-    const { nonce } = generateNonceChallenge();
+    const { nonce } = generateNonceChallenge(KEY);
     consumeNonce(nonce); // first use
     expect(consumeNonce(nonce)).toBe(false); // replay rejected
   });
@@ -136,7 +140,7 @@ describe("consumeNonce", () => {
   });
 
   it("returns false for an expired nonce", () => {
-    const { nonce } = generateNonceChallenge();
+    const { nonce } = generateNonceChallenge(KEY);
 
     // Advance past TTL
     advanceTime(NONCE_TTL_MS + 1);
@@ -145,7 +149,7 @@ describe("consumeNonce", () => {
   });
 
   it("removes expired nonce from store when attempted after TTL", () => {
-    const { nonce } = generateNonceChallenge();
+    const { nonce } = generateNonceChallenge(KEY);
 
     advanceTime(NONCE_TTL_MS + 1);
     consumeNonce(nonce); // should return false AND clean up
@@ -163,7 +167,7 @@ describe("MAX_NONCES cap — DoS / flood protection", () => {
   it("store never exceeds MAX_NONCES entries under a flood", () => {
     // Insert MAX_NONCES + 50 nonces
     for (let i = 0; i < MAX_NONCES + 50; i++) {
-      generateNonceChallenge();
+      generateNonceChallenge(KEY);
     }
 
     // The store must not exceed the cap
@@ -174,26 +178,26 @@ describe("MAX_NONCES cap — DoS / flood protection", () => {
     // Fill to exactly the cap
     const firstBatch: string[] = [];
     for (let i = 0; i < MAX_NONCES; i++) {
-      firstBatch.push(generateNonceChallenge().nonce);
+      firstBatch.push(generateNonceChallenge(KEY).nonce);
     }
 
     // The very first nonce in the batch should still be present
     expect(nonceExists(firstBatch[0]!)).toBe(true);
 
     // Adding one more should evict the oldest
-    generateNonceChallenge();
+    generateNonceChallenge(KEY);
 
     expect(nonceExists(firstBatch[0]!)).toBe(false);
     // The second nonce may or may not survive — only the oldest was targeted
   });
 
   it("a consumed nonce stays consumed even when eviction runs during a flood", () => {
-    const { nonce } = generateNonceChallenge();
+    const { nonce } = generateNonceChallenge(KEY);
     expect(consumeNonce(nonce)).toBe(true);
 
     // Flood the store
     for (let i = 0; i < MAX_NONCES + 50; i++) {
-      generateNonceChallenge();
+      generateNonceChallenge(KEY);
     }
 
     // Replaying the consumed nonce should still be rejected
@@ -206,5 +210,15 @@ describe("MAX_NONCES cap — DoS / flood protection", () => {
 describe("NONCE_TTL_MS constant", () => {
   it("is 10 minutes", () => {
     expect(NONCE_TTL_MS).toBe(10 * 60 * 1_000);
+  });
+});
+
+describe("getNonceOwner", () => {
+  beforeEach(() => _clearStoreForTests());
+
+  it("returns the key the nonce was issued to", () => {
+    const { nonce } = generateNonceChallenge(KEY);
+    expect(getNonceOwner(nonce)).toBe(KEY);
+    expect(getNonceOwner("unknown")).toBeUndefined();
   });
 });

@@ -10,6 +10,7 @@ import {
   isAutomatedClientUserAgent,
   isBotChallengeBypassed,
 } from "@/lib/botChallenge";
+import { timingSafeEqual } from "@/lib/timingSafeEqual";
 
 /**
  * Health/uptime probes must never be challenged, redirected or gated.
@@ -85,7 +86,7 @@ export function middleware(req: NextRequest) {
     challengeToken &&
     !botBypass &&
     isAutomatedClientUserAgent(userAgent) &&
-    req.headers.get("x-kora-bot-token") !== challengeToken
+    !timingSafeEqual(req.headers.get("x-kora-bot-token") ?? "", challengeToken)
   ) {
     return NextResponse.json(
       { error: "bot_challenge_required" },

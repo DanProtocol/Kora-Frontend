@@ -12,7 +12,10 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
+import * as StellarSdk from "@stellar/stellar-sdk";
 import { CSRF_COOKIE, CSRF_HEADER } from "@/lib/csrf";
+
+const PUBLIC_KEY = StellarSdk.Keypair.random().publicKey();
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -32,7 +35,7 @@ function csrfRequest(
   return new NextRequest("http://localhost/api/auth/challenge", {
     method,
     headers,
-    body: body ?? null,
+    body: body ?? JSON.stringify({ publicKey: PUBLIC_KEY }),
   });
 }
 
@@ -98,11 +101,11 @@ describe("POST /api/auth/challenge", () => {
 
     // Format: "Kora Protocol authentication: {timestamp}:{32-byte hex nonce}"
     expect(challenge).toMatch(
-      /^Kora Protocol authentication: \d+:[0-9a-f]{64}$/,
+      new RegExp(`^Kora Protocol authentication: ${PUBLIC_KEY}:\\d+:[0-9a-f]{64}$`),
     );
 
     // Embedded timestamp must match the returned timestamp field
-    const embedded = parseInt(challenge.split(": ")[1].split(":")[0], 10);
+    const embedded = parseInt(challenge.split(":")[2], 10);
     expect(embedded).toBe(timestamp);
 
     // Timestamp must be within the test execution window
@@ -159,5 +162,25 @@ describe("POST /api/auth/challenge", () => {
     const body = await res.json();
     expect(body.challenge).toBeDefined();
     expect(body.timestamp).toBeDefined();
+  });
+
+  // ── publicKey binding (#1332) ─────────────────────────────────────────────
+
+  it.each([
+    ["missing body", ""],
+    ["missing publicKey", "{}"],
+    ["non-G address", JSON.stringify({ publicKey: "not-a-key" })],
+    ["non-string publicKey", JSON.stringify({ publicKey: 123 })],
+  ])("returns 400 INVALID_PUBLIC_KEY for %s", async (_n, body) => {
+    const { POST } = await import("../route");
+    const res = await POST(csrfRequest("POST", body));
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("INVALID_PUBLIC_KEY");
+  });
+
+  it("embeds the requesting publicKey in the challenge", async () => {
+    const { POST } = await import("../route");
+    const { challenge } = await (await POST(csrfRequest())).json();
+    expect(challenge).toContain(PUBLIC_KEY);
   });
 });

@@ -776,8 +776,10 @@ export function useWallet() {
       const res = await fetch("/api/auth/challenge", {
         method: "POST",
         headers: {
+          "Content-Type": "application/json",
           "x-kora-csrf": csrfToken,
         },
+        body: JSON.stringify({ publicKey }),
       });
       if (!res.ok) throw new Error("Failed to request challenge");
       const data = await res.json();
@@ -786,7 +788,7 @@ export function useWallet() {
       console.error("Error requesting challenge:", error);
       throw error;
     }
-  }, []);
+  }, [publicKey]);
 
   const verifyOwnership = useCallback(async (): Promise<boolean> => {
     if (!isConnected || !address || !publicKey) {

@@ -20,6 +20,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "@/lib/timingSafeEqual";
 
 export const CSRF_COOKIE = "__kora_csrf";
 export const CSRF_HEADER = "x-kora-csrf";
@@ -41,7 +42,7 @@ export function verifyCsrf(request: NextRequest): NextResponse | null {
     );
   }
 
-  if (cookieToken !== headerToken) {
+  if (!timingSafeEqual(cookieToken, headerToken)) {
     return NextResponse.json(
       { error: "CSRF token mismatch" },
       { status: 403 }

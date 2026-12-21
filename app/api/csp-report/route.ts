@@ -9,6 +9,7 @@
  * Without this endpoint, nonce regressions and third-party script breakages
  * are discovered only via user reports instead of automated monitoring.
  */
+import { resolveClientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 
@@ -95,10 +96,7 @@ function sanitizeViolationReport(report: unknown): unknown {
 export async function POST(req: NextRequest) {
   const headersList = headers();
   const contentType = (await headersList).get("content-type") || "";
-  const ip =
-    (await headersList).get("x-forwarded-for")?.split(",")[0].trim() ||
-    (await headersList).get("x-real-ip") ||
-    "unknown";
+  const ip = resolveClientIp(await headersList);
 
   // Rate limiting
   if (isRateLimited(ip)) {
