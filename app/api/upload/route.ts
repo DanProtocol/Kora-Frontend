@@ -200,14 +200,16 @@ export async function POST(req: NextRequest) {
   const requestId = (req as Request & { headers: Headers }).headers.get("x-request-id") ?? crypto.randomUUID();
 
   const csrfError = verifyCsrf(req);
-  if (csrfError) return csrfError;
+  if (csrfError) {
+    return NextResponse.json({ error: "CSRF validation failed", code: "csrf_failed", requestId }, { status: csrfError.status });
+  }
 
   // 1. IP rate limiting (10 req/min)
   const clientIp = resolveClientIp(req.headers);
   const limitResult = checkIpRateLimit(clientIp);
   if (!limitResult.allowed) {
     return NextResponse.json(
-      { error: "Too many requests. Please try again later.", requestId },
+      { error: "Too many requests. Please try again later.", code: "rate_limited", requestId },
       {
         status: 429,
         headers: {
@@ -218,18 +220,20 @@ export async function POST(req: NextRequest) {
   }
   try {
     if (!PINATA_JWT) {
-      return NextResponse.json({ error: "Pinata JWT not configured", requestId }, { status: 500 });
+      logger.error("[pinata-proxy] PINATA_JWT not configured", { requestId, route: "/api/upload" });
+      return NextResponse.json({ error: "Upload service unavailable", code: "not_configured", requestId }, { status: 500 });
     }
 
     // ── Verify upload signing token (Issue #275) ──────────────────────────
     const authHeader = req.headers.get("authorization") ?? "";
     const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
     if (!bearerToken) {
-      return NextResponse.json({ error: "Unauthorized: missing token", requestId }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized: missing token", code: "unauthorized", requestId }, { status: 401 });
     }
     const authResult = verifyUploadToken(bearerToken);
     if (!authResult.ok) {
-      return NextResponse.json({ error: `Unauthorized: ${authResult.error}`, requestId }, { status: 401 });
+      logger.warn("[pinata-proxy] token rejected", { requestId, route: "/api/upload", reason: authResult.error });
+      return NextResponse.json({ error: "Unauthorized", code: "unauthorized", requestId }, { status: 401 });
     }
 
     const contentType = req.headers.get("content-type") || "";
@@ -240,28 +244,31 @@ export async function POST(req: NextRequest) {
       const file = form.get("file") as File | null;
       const wallet = form.get("walletAddress")?.toString();
 
-      if (!file) return NextResponse.json({ error: "file is required", requestId }, { status: 400 });
-      if (!wallet) return NextResponse.json({ error: "walletAddress is required", requestId }, { status: 400 });
+      if (!file) return NextResponse.json({ error: "file is required", code: "invalid_request", requestId }, { status: 400 });
+      if (!wallet) return NextResponse.json({ error: "walletAddress is required", code: "invalid_request", requestId }, { status: 400 });
 
       // Rate limit per wallet
       if (!checkRateLimit(wallet)) {
-        return NextResponse.json({ error: "Rate limit exceeded", requestId }, { status: 429 });
+        return NextResponse.json({ error: "Rate limit exceeded", code: "rate_limited", requestId }, { status: 429 });
       }
 
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
       // Size check
-      if (buffer.length > MAX_INVOICE_PDF_BYTES) return NextResponse.json({ error: "File too large", requestId }, { status: 400 });
+      if (buffer.length > MAX_INVOICE_PDF_BYTES) return NextResponse.json({ error: "File too large", code: "file_too_large", requestId }, { status: 400 });
 
       // Magic byte validation for PDF: %PDF-
       const magic = buffer.slice(0, 5).toString("utf8");
-      if (magic !== "%PDF-") return NextResponse.json({ error: "Invalid PDF file", requestId }, { status: 400 });
+      if (magic !== "%PDF-") return NextResponse.json({ error: "Invalid PDF file", code: "invalid_file", requestId }, { status: 400 });
 
       // Virus scan (optional)
       const filename = file.name || "upload.pdf";
       const scan = await virusScan(buffer, filename);
-      if (!scan.ok) return NextResponse.json({ error: `Virus scan failed: ${scan.error || JSON.stringify(scan.stats)}`, requestId }, { status: 400 });
+      if (!scan.ok) {
+        logger.warn("[pinata-proxy] virus scan rejected upload", { requestId, route: "/api/upload", error: scan.error, stats: scan.stats });
+        return NextResponse.json({ error: "File rejected by security scan", code: "scan_failed", requestId }, { status: 400 });
+      }
 
       // Forward to Pinata
       const forwardForm = new FormData();
@@ -276,7 +283,8 @@ export async function POST(req: NextRequest) {
 
       const pinJson = (await readJsonRecord(pinRes)) as PinataResponse;
       if (!pinRes.ok) {
-        return NextResponse.json({ error: `Pinata error: ${pinJson?.error || pinRes.status}`, requestId }, { status: 502 });
+        logger.error("[pinata-proxy] pin failed", { requestId, route: "/api/upload", status: pinRes.status, error: pinJson?.error });
+        return NextResponse.json({ error: "Upload to IPFS failed", code: "upstream_error", requestId }, { status: 502 });
       }
 
       recordPinOwner(pinJson.IpfsHash, authResult.walletAddress);
@@ -291,10 +299,10 @@ export async function POST(req: NextRequest) {
       const metadata = body.metadata;
       const name = sanitizeInput(getString(body.name), 128) || "metadata";
 
-      if (!wallet || !metadata) return NextResponse.json({ error: "walletAddress and metadata are required", requestId }, { status: 400 });
+      if (!wallet || !metadata) return NextResponse.json({ error: "walletAddress and metadata are required", code: "invalid_request", requestId }, { status: 400 });
 
       if (!checkRateLimit(wallet)) {
-        return NextResponse.json({ error: "Rate limit exceeded", requestId }, { status: 429 });
+        return NextResponse.json({ error: "Rate limit exceeded", code: "rate_limited", requestId }, { status: 429 });
       }
 
       const checked = checkJsonMetadata(metadata);
@@ -312,17 +320,20 @@ export async function POST(req: NextRequest) {
       });
 
       const pinJson = (await readJsonRecord(pinRes)) as PinataResponse;
-      if (!pinRes.ok) return NextResponse.json({ error: `Pinata error: ${pinJson?.error || pinRes.status}`, requestId }, { status: 502 });
+      if (!pinRes.ok) {
+        logger.error("[pinata-proxy] json pin failed", { requestId, route: "/api/upload", status: pinRes.status, error: pinJson?.error });
+        return NextResponse.json({ error: "Upload to IPFS failed", code: "upstream_error", requestId }, { status: 502 });
+      }
 
       recordPinOwner(pinJson.IpfsHash, authResult.walletAddress);
       logger.info("[pinata-proxy] json", { requestId, route: "/api/upload", wallet, cid: pinJson.IpfsHash });
       return NextResponse.json({ cid: pinJson.IpfsHash });
     }
 
-    return NextResponse.json({ error: "Unsupported content type", requestId }, { status: 415 });
+    return NextResponse.json({ error: "Unsupported content type", code: "unsupported_media_type", requestId }, { status: 415 });
   } catch (err) {
     logger.error("[pinata-proxy] error", { requestId, route: "/api/upload", error: err });
-    return NextResponse.json({ error: "Server error", requestId }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "server_error", requestId }, { status: 500 });
   }
 }
 
@@ -332,16 +343,17 @@ export async function DELETE(req: Request) {
     const authHeader = req.headers.get("authorization") ?? "";
     const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
     if (!bearerToken) {
-      return NextResponse.json({ error: "Unauthorized: missing token", requestId }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized: missing token", code: "unauthorized", requestId }, { status: 401 });
     }
     const authResult = verifyUploadToken(bearerToken);
     if (!authResult.ok) {
-      return NextResponse.json({ error: `Unauthorized: ${authResult.error}`, requestId }, { status: 401 });
+      logger.warn("[pinata-proxy] token rejected", { requestId, route: "/api/upload", reason: authResult.error });
+      return NextResponse.json({ error: "Unauthorized", code: "unauthorized", requestId }, { status: 401 });
     }
 
     const { cid } = await req.json();
     if (!cid) {
-      return NextResponse.json({ error: "cid is required", requestId }, { status: 400 });
+      return NextResponse.json({ error: "cid is required", code: "invalid_request", requestId }, { status: 400 });
     }
 
     if (pinOwnerMap.get(cid) !== authResult.walletAddress) {
@@ -363,6 +375,6 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ ok: true, cid });
   } catch (err) {
     logger.error("[pinata-proxy] unpin error", { requestId, route: "/api/upload", error: err });
-    return NextResponse.json({ error: "Server error", requestId }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "server_error", requestId }, { status: 500 });
   }
 }

@@ -145,9 +145,16 @@ export class VirusScanRejectionError extends Error {
 
 /** Thrown for non-scan upload failures (network, server, etc). */
 export class UploadError extends Error {
-  constructor(message: string) {
+  /** Stable `/api/upload` error code (e.g. `rate_limited`), when the server sent one. */
+  public readonly code?: string;
+  /** Server request id for support correlation, when available. */
+  public readonly requestId?: string;
+
+  constructor(message: string, code?: string, requestId?: string) {
     super(message);
     this.name = "UploadError";
+    this.code = code;
+    this.requestId = requestId;
   }
 }
 
@@ -243,11 +250,17 @@ export function xhrUpload(
           const errorBody = JSON.parse(xhr.responseText);
           const rejection = parseUploadRejection(errorBody);
           if (rejection.rejected) {
-            // Scan rejection — throw with specific error type
+            // Scan rejection (code: "scan_failed") — throw with specific error type
             reject(new VirusScanRejectionError(rejection.reason, rejection.stats));
           } else {
-            // Generic upload error
-            reject(new UploadError(`Upload failed: ${xhr.status} ${xhr.statusText}`));
+            // Generic upload error — keep the server's stable code for callers
+            reject(
+              new UploadError(
+                `Upload failed: ${xhr.status} ${xhr.statusText}`,
+                typeof errorBody?.code === "string" ? errorBody.code : undefined,
+                typeof errorBody?.requestId === "string" ? errorBody.requestId : undefined
+              )
+            );
           }
         } catch {
           // Failed to parse response, treat as generic error

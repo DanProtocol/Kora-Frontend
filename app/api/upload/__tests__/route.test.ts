@@ -242,7 +242,8 @@ describe("POST /api/upload", () => {
     const res = await POST(makeMultipartRequest(file, MOCK_WALLET));
     expect(res.status).toBe(500);
     const body = await res.json();
-    expect(body.error).toMatch(/pinata jwt/i);
+    expect(body.code).toBe("not_configured");
+    expect(body.error).not.toMatch(/jwt/i);
 
     process.env.PINATA_JWT = orig;
   });
@@ -311,7 +312,8 @@ describe("POST /api/upload", () => {
     const res = await POST(makeMultipartRequest(file, MOCK_WALLET));
     expect(res.status).toBe(502);
     const body = await res.json();
-    expect(body.error).toMatch(/pinata/i);
+    expect(body.code).toBe("upstream_error");
+    expect(body.error).not.toMatch(/pinata/i);
   });
 
   // ── VirusTotal integration ───────────────────────────────────────────────────
@@ -360,7 +362,8 @@ describe("POST /api/upload", () => {
     const res = await POST(makeMultipartRequest(file, MOCK_WALLET));
     expect(res.status).toBe(400);
     const body = await res.json();
-    expect(body.error).toMatch(/virus scan/i);
+    expect(body.code).toBe("scan_failed");
+    expect(body.error).toMatch(/security scan/i);
 
     delete process.env.VIRUSTOTAL_API_KEY;
   });
