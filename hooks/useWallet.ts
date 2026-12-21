@@ -28,7 +28,8 @@ import {
   pollUsdcBalanceAfterMint,
 } from "@/hooks/useUsdcBalance";
 import { queryKeys } from "@/lib/queryKeys";
-import { getCsrfToken } from "@/lib/csrfClient";
+import { fetchWithCsrf } from "@/lib/csrfClient";
+import { VerifyError, isVerifyErrorCode } from "@/lib/authErrors";
 import { useInvoiceStore } from "@/store/invoiceStore";
 import { env } from "@/lib/env";
 import type { WalletProvider } from "@/types";
@@ -771,17 +772,18 @@ export function useWallet() {
 
   const requestChallenge = useCallback(async (): Promise<string> => {
     try {
-      const csrfToken = await getCsrfToken();
-
-      const res = await fetch("/api/auth/challenge", {
+      const res = await fetchWithCsrf("/api/auth/challenge", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-kora-csrf": csrfToken,
-        },
+        headers: { "Content-Type": "application/json" },
+        // Bind the challenge to this wallet; fetchWithCsrf adds the CSRF header.
         body: JSON.stringify({ publicKey }),
       });
-      if (!res.ok) throw new Error("Failed to request challenge");
+      if (!res.ok) {
+        throw new VerifyError(
+          res.status === 429 ? "rate_limited" : undefined,
+          "Failed to request challenge"
+        );
+      }
       const data = await res.json();
       return data.challenge;
     } catch (error) {
@@ -802,8 +804,6 @@ export function useWallet() {
     }
 
     try {
-      const csrfToken = await getCsrfToken();
-
       const challenge = await requestChallenge();
       const walletKit = getKit();
       const { result: signature } = await (walletKit as any).signMessage({
@@ -811,17 +811,20 @@ export function useWallet() {
         publicKey: publicKey,
       });
 
-      const verifyRes = await fetch("/api/auth/verify", {
+      const verifyRes = await fetchWithCsrf("/api/auth/verify", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-kora-csrf": csrfToken,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ challenge, signature, publicKey }),
       });
 
-      if (!verifyRes.ok) throw new Error("Verification request failed");
-      const verifyData = await verifyRes.json();
+      const verifyData = await verifyRes.json().catch(() => ({}));
+      if (!verifyRes.ok) {
+        const code = verifyRes.status === 429 ? "rate_limited" : verifyData?.code;
+        throw new VerifyError(
+          isVerifyErrorCode(code) ? code : undefined,
+          verifyData?.message ?? "Verification request failed"
+        );
+      }
 
       if (verifyData.verified) {
         setVerified(true, verifyData.expiresAt);

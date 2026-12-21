@@ -1192,6 +1192,16 @@
     "searchOptions": "Buscar opciones..."
   },
   "verification": {
+    "errors": {
+      "challenge_expired": "Este desafío expiró. Se solicitó uno nuevo.",
+      "nonce_unknown": "Este desafío ya no es válido. Se solicitó uno nuevo.",
+      "nonce_used": "Este desafío ya se usó. Se solicitó uno nuevo.",
+      "bad_signature": "La verificación de la firma falló. Intenta firmar de nuevo.",
+      "bad_format": "Solicitud de verificación no válida. Inténtalo de nuevo.",
+      "rate_limited": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
+      "refreshFailed": "No se pudo actualizar el desafío. Inténtalo de nuevo.",
+      "generic": "La verificación falló. Inténtalo de nuevo."
+    },
     "title": "Verificar Propiedad de Billetera",
     "descriptionWithAction": "Para {actionType}, prueba que eres dueño de esta billetera firmando un mensaje.",
     "descriptionDefault": "Prueba que eres dueño de esta billetera firmando un mensaje. Sin transacciones ni tarifas de gas.",

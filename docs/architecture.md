@@ -592,6 +592,7 @@ This section provides an operational migration guide for replacing single-proces
 In the default single-instance development configuration, rate limiters and temporary session registries reside in local process memory using JavaScript `Map` instances:
 - `ipRateLimitMap`, `rateLimitMap` and `pinOwnerMap` in [`app/api/upload/route.ts`](../app/api/upload/route.ts)
 - `verifiedWallets` in [`lib/verifiedSessions.ts`](../lib/verifiedSessions.ts)
+- `stores` in [`lib/authRateLimit.ts`](../lib/authRateLimit.ts) — per-IP limiter for `/api/auth/challenge` and `/api/auth/verify` (`AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`); the challenge nonce store (`app/api/auth/challenge/store.ts`) is likewise process-local
 - `kycByWallet` in [`lib/kycSessions.ts`](../lib/kycSessions.ts)
 
 When scaling horizontally across multiple container replicas, Kubernetes pods, or autoscaling serverless functions (e.g. Vercel, AWS Lambda), in-memory stores introduce severe operational limitations:

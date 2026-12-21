@@ -1197,6 +1197,16 @@
     "searchOptions": "Pesquisar opções..."
   },
   "verification": {
+    "errors": {
+      "challenge_expired": "Este desafio expirou. Um novo foi solicitado.",
+      "nonce_unknown": "Este desafio não é mais válido. Um novo foi solicitado.",
+      "nonce_used": "Este desafio já foi usado. Um novo foi solicitado.",
+      "bad_signature": "A verificação da assinatura falhou. Tente assinar novamente.",
+      "bad_format": "Solicitação de verificação inválida. Tente novamente.",
+      "rate_limited": "Muitas tentativas. Aguarde um momento e tente novamente.",
+      "refreshFailed": "Falha ao atualizar o desafio. Tente novamente.",
+      "generic": "A verificação falhou. Tente novamente."
+    },
     "title": "Verificar Propriedade da Carteira",
     "descriptionWithAction": "Para {actionType}, prove que você é dono desta carteira assinando uma mensagem.",
     "descriptionDefault": "Prove que você é dono desta carteira assinando uma mensagem. Sem transações ou taxas de gas.",

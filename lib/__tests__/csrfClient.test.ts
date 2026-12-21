@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getCsrfToken, setCsrfWalletAddress } from "@/lib/csrfClient";
+import { fetchWithCsrf, getCsrfToken, setCsrfWalletAddress } from "@/lib/csrfClient";
 
 type CsrfResponse = {
   ok: boolean;
@@ -53,5 +53,49 @@ describe("client CSRF token cache", () => {
 
     await expect(tokenPromise).resolves.toBe("token-b");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("fetchWithCsrf (#1336)", () => {
+  afterEach(() => {
+    setCsrfWalletAddress(null);
+    vi.unstubAllGlobals();
+  });
+
+  const csrf = (token: string) => ({ ok: true, json: async () => ({ token }) });
+  const forbidden = (error: string) =>
+    new Response(JSON.stringify({ error }), { status: 403 });
+
+  it("refreshes the token once on 'CSRF token missing' and retries", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/auth/csrf") return csrf(fetchMock.mock.calls.length > 2 ? "t2" : "t1");
+      const t = new Headers(init?.headers).get("x-kora-csrf");
+      return t === "t2" ? new Response("{}", { status: 200 }) : forbidden("CSRF token missing");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    setCsrfWalletAddress(null);
+    const res = await fetchWithCsrf("/api/x", { method: "POST" });
+    expect(res.status).toBe(200);
+    const posts = fetchMock.mock.calls.filter(([u]) => u === "/api/x");
+    expect(posts).toHaveLength(2);
+  });
+
+  it("surfaces the error after one refresh (no infinite loop)", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url === "/api/auth/csrf" ? csrf("t") : forbidden("CSRF token missing"),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await fetchWithCsrf("/api/x", { method: "POST" });
+    expect(res.status).toBe(403);
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/x")).toHaveLength(2);
+  });
+
+  it("does not retry other errors", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url === "/api/auth/csrf" ? csrf("t") : forbidden("CSRF token mismatch"),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchWithCsrf("/api/x", { method: "POST" });
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/x")).toHaveLength(1);
   });
 });

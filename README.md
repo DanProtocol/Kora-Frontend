@@ -330,6 +330,13 @@ NEXT_PUBLIC_TOKEN_CONTRACT_ID=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2H
 NEXT_PUBLIC_IPFS_GATEWAY=https://gateway.pinata.cloud/ipfs
 PINATA_JWT=your_pinata_jwt_token
 
+# Auth endpoint rate limits (per IP, per route; defaults shown; invalid values
+# fall back to the default with a warning). /api/auth/challenge and
+# /api/auth/verify return 429 + Retry-After when exceeded. In-memory, so
+# single-instance only (see docs/architecture.md Redis migration section).
+AUTH_RATE_LIMIT_MAX=20
+AUTH_RATE_LIMIT_WINDOW_MS=60000
+
 # Trusted reverse proxies in front of the app (integer 0-10, default 1).
 # /api/upload, /api/feedback and /api/csp-report rate-limit by the client IP
 # taken that many entries from the right of x-forwarded-for (spoofed leftmost

@@ -12,6 +12,8 @@ import { useWallet } from "@/hooks/useWallet";
 import { VerificationModal } from "./VerificationModal";
 import { VERIFICATION_EXPIRY_MS } from "@/store/walletStore";
 import { setCsrfWalletAddress } from "@/lib/csrfClient";
+import { useTranslations } from "next-intl";
+import { VerifyError, shouldRefreshChallenge } from "@/lib/authErrors";
 import { getCsrfToken } from "@/lib/csrfClient";
 import { NONCE_TTL_MS } from "@/app/api/auth/challenge/store";
 
@@ -23,22 +25,9 @@ interface VerificationContextType {
 
 const VerificationContext = createContext<VerificationContextType | null>(null);
 
-/**
- * Detects whether an error message indicates a replay or skew condition
- * that should trigger a fresh challenge request rather than a retry.
- */
-function isReplayOrSkewError(message: string): boolean {
-  const lower = message.toLowerCase();
-  return (
-    lower.includes("already used") ||
-    lower.includes("nonce not found") ||
-    lower.includes("challenge expired") ||
-    lower.includes("skew")
-  );
-}
-
 export function VerificationProvider({ children }: { children: ReactNode }) {
   const wallet = useWallet();
+  const t = useTranslations("verification");
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,25 +99,24 @@ export function VerificationProvider({ children }: { children: ReactNode }) {
       verificationPromise?.resolve();
       setVerificationPromise(null);
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Verification failed. Please try again.";
+      const code = err instanceof VerifyError ? err.code : undefined;
 
-      if (isReplayOrSkewError(message)) {
+      if (shouldRefreshChallenge(code)) {
         setError(null);
         setChallengeMessage(undefined);
         const freshChallenge = await fetchFreshChallenge();
         if (!freshChallenge) {
-          setError("Failed to refresh challenge. Please try again.");
+          setError(t("errors.refreshFailed"));
         }
+      } else if (code) {
+        setError(t(`errors.${code}`));
       } else {
-        setError(message);
+        setError(err instanceof Error ? err.message : t("errors.generic"));
       }
     } finally {
       setIsLoading(false);
     }
-  }, [wallet, verificationPromise, fetchFreshChallenge]);
+  }, [wallet, verificationPromise, fetchFreshChallenge, t]);
 
   const handleCancel = useCallback(() => {
     setIsOpen(false);

@@ -16,7 +16,7 @@ export async function GET(): Promise<NextResponse> {
   const response = NextResponse.json({ ok: true, token: "" });
   const token = issueCsrfToken(response);
   // Overwrite the placeholder with the real token
-  return NextResponse.json({ ok: true, token }, {
-    headers: response.headers,
-  });
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-store");
+  return NextResponse.json({ ok: true, token }, { headers });
 }

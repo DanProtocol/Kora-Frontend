@@ -68,3 +68,29 @@ export async function getCsrfToken(): Promise<string> {
     return cachedAddress === requestAddress ? cachedToken ?? "" : "";
   }
 }
+
+/** Drop the cached token so the next getCsrfToken() fetches a fresh one. */
+export function invalidateCsrfToken(): void {
+  cachedToken = null;
+  cachedAddress = undefined;
+}
+
+/**
+ * fetch() with the CSRF header attached. If the server answers 403 with
+ * "CSRF token missing" (e.g. the cookie expired), refresh the token and retry
+ * exactly once; a second failure is returned to the caller (no refresh loop).
+ */
+export async function fetchWithCsrf(input: string, init: RequestInit = {}): Promise<Response> {
+  const send = async () => {
+    const token = await getCsrfToken();
+    const headers = new Headers(init.headers);
+    headers.set("x-kora-csrf", token);
+    return fetch(input, { ...init, headers });
+  };
+  const res = await send();
+  if (res.status !== 403) return res;
+  const body = await res.clone().json().catch(() => ({}));
+  if (body?.error !== "CSRF token missing") return res;
+  invalidateCsrfToken();
+  return send();
+}

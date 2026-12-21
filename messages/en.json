@@ -1192,6 +1192,16 @@
     "searchOptions": "Search options..."
   },
   "verification": {
+    "errors": {
+      "challenge_expired": "This challenge expired. A new one was requested.",
+      "nonce_unknown": "This challenge is no longer valid. A new one was requested.",
+      "nonce_used": "This challenge was already used. A new one was requested.",
+      "bad_signature": "Signature verification failed. Please try signing again.",
+      "bad_format": "Invalid verification request. Please try again.",
+      "rate_limited": "Too many attempts. Please wait a moment and try again.",
+      "refreshFailed": "Failed to refresh challenge. Please try again.",
+      "generic": "Verification failed. Please try again."
+    },
     "title": "Verify Wallet Ownership",
     "descriptionWithAction": "To {actionType}, prove you own this wallet by signing a message.",
     "descriptionDefault": "Prove you own this wallet by signing a message. No transaction or gas fees.",

@@ -113,6 +113,11 @@ export function consumeNonce(nonce: string): boolean {
   return true;
 }
 
+/** createdAt (ms) the nonce was issued at, or undefined if unknown. */
+export function getNonceCreatedAt(nonce: string): number | undefined {
+  return nonceStore.get(nonce)?.createdAt;
+}
+
 /** Public key the nonce was issued to, or undefined if unknown. */
 export function getNonceOwner(nonce: string): string | undefined {
   return nonceStore.get(nonce)?.publicKey;

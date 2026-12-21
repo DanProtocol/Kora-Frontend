@@ -164,6 +164,22 @@ describe("POST /api/auth/challenge", () => {
     expect(body.timestamp).toBeDefined();
   });
 
+  // ── Rate limiting (#1333) ─────────────────────────────────────────────────
+
+  it("returns 429 with Retry-After once the per-IP limit is exceeded", async () => {
+    vi.stubEnv("AUTH_RATE_LIMIT_MAX", "2");
+    const { POST } = await import("../route");
+    const { clearAuthRateLimits } = await import("@/lib/authRateLimit");
+    clearAuthRateLimits();
+    const ip = { "x-forwarded-for": "198.51.100.9" };
+    expect((await POST(csrfRequest("POST", undefined, ip))).status).toBe(200);
+    expect((await POST(csrfRequest("POST", undefined, ip))).status).toBe(200);
+    const res = await POST(csrfRequest("POST", undefined, ip));
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+    vi.unstubAllEnvs();
+  });
+
   // ── publicKey binding (#1332) ─────────────────────────────────────────────
 
   it.each([

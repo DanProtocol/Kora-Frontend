@@ -2,8 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { logger } from "@/lib/logger";
 import { verifyCsrf } from "@/lib/csrf";
+import { checkAuthRateLimit } from "@/lib/authRateLimit";
 import { markWalletVerified } from "@/lib/verifiedSessions";
-import { consumeNonce, getNonceOwner, nonceExists } from "../challenge/store";
+import {
+  consumeNonce,
+  getNonceCreatedAt,
+  getNonceOwner,
+  NONCE_TTL_MS,
+} from "../challenge/store";
 
 interface VerifyRequest {
   challenge: string;
@@ -11,81 +17,115 @@ interface VerifyRequest {
   publicKey: string;
 }
 
+/** Typed failure codes returned by POST /api/auth/verify. */
+export type VerifyErrorCode =
+  | "challenge_expired"
+  | "nonce_unknown"
+  | "nonce_used"
+  | "bad_signature"
+  | "bad_format"
+  | "public_key_mismatch";
+
 interface VerifyResponse {
   verified: boolean;
   expiresAt: number;
   message?: string;
-  code?: string;
+  code?: VerifyErrorCode;
+}
+
+const STATUS: Record<VerifyErrorCode, number> = {
+  bad_format: 400,
+  challenge_expired: 401,
+  nonce_unknown: 401,
+  bad_signature: 401,
+  nonce_used: 409,
+  public_key_mismatch: 401,
+};
+
+const MESSAGES: Record<VerifyErrorCode, string> = {
+  bad_format: "Invalid verification request",
+  challenge_expired: "Challenge expired. Please request a new challenge.",
+  nonce_unknown: "Challenge nonce not found. Please request a new challenge.",
+  nonce_used: "Challenge already used. Please request a new challenge.",
+  bad_signature: "Signature verification failed",
+  public_key_mismatch: "Challenge was not issued to this public key",
+};
+
+/** Max tolerated clock skew for a challenge timestamp in the future. */
+export const CHALLENGE_FUTURE_SKEW_MS = 30 * 1000;
+/** Challenge max age — single source of truth is the nonce store's TTL. */
+export const CHALLENGE_MAX_AGE_MS = NONCE_TTL_MS;
+
+function fail(code: VerifyErrorCode): NextResponse<VerifyResponse> {
+  return NextResponse.json(
+    { verified: false, expiresAt: 0, code, message: MESSAGES[code] },
+    { status: STATUS[code] }
+  );
 }
 
 /**
  * POST /api/auth/verify
  * Verifies that a signature is valid for the given challenge and public key.
- * Uses Stellar SDK to verify the signature.
  *
- * Replay protection:
- * - Extracts the nonce from the challenge string.
- * - Checks the nonce exists in the challenge store (was issued).
- * - Consumes the nonce (marks as used) to prevent replay.
- * - Returns specific error codes for expired, already-used, or unknown nonces.
- * - CSRF protection via double-submit cookie pattern.
+ * Failures return verified:false plus a typed `code` and a 4xx status
+ * (400 bad_format, 401 challenge_expired/nonce_unknown/bad_signature,
+ * 409 nonce_used); internal errors return 500 with no details.
+ *
+ * Replay protection: the nonce must have been issued, is single-use, the
+ * challenge timestamp must match the issued nonce, must not be in the future
+ * beyond a small skew, and must be within the nonce TTL.
  */
 export async function POST(request: NextRequest): Promise<NextResponse<VerifyResponse>> {
+  const limited = checkAuthRateLimit(request, "verify");
+  if (limited) return limited as NextResponse<VerifyResponse>;
+
   const csrfError = verifyCsrf(request);
   if (csrfError) return csrfError as NextResponse<VerifyResponse>;
 
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   try {
-    const body = (await request.json()) as VerifyRequest;
-    const { challenge, signature, publicKey } = body;
+    let body: VerifyRequest;
+    try {
+      body = (await request.json()) as VerifyRequest;
+    } catch {
+      return fail("bad_format");
+    }
+    const { challenge, signature, publicKey } = body ?? ({} as VerifyRequest);
 
-    if (!challenge || !signature || !publicKey) {
-      return NextResponse.json(
-        {
-          verified: false,
-          expiresAt: 0,
-          message: "Missing required fields: challenge, signature, publicKey",
-        },
-        { status: 400 }
-      );
+    if (
+      typeof challenge !== "string" ||
+      typeof signature !== "string" ||
+      typeof publicKey !== "string" ||
+      !challenge ||
+      !signature ||
+      !publicKey
+    ) {
+      return fail("bad_format");
     }
 
-    // Extract timestamp and nonce from challenge format:
     // "Kora Protocol authentication: {timestamp}:{nonce}"
     const challengeMatch = challenge.match(
       /^Kora Protocol authentication: (G[A-Z2-7]{55}):(\d+):([a-f0-9]+)$/
     );
-    if (!challengeMatch) {
-      return NextResponse.json({
-        verified: false,
-        expiresAt: 0,
-        message: "Invalid challenge format",
-      });
-    }
+    if (!challengeMatch) return fail("bad_format");
 
     const [, challengeKey, timestampStr, nonce] = challengeMatch;
     const challengeTimestamp = parseInt(timestampStr, 10);
     const now = Date.now();
-    const CHALLENGE_MAX_AGE = 5 * 60 * 1000; // 5 minutes
 
-    // Verify challenge freshness
-    if (now - challengeTimestamp > CHALLENGE_MAX_AGE) {
-      return NextResponse.json({
-        verified: false,
-        expiresAt: 0,
-        message: "Challenge expired",
-      });
-    }
+    // Future-dated challenges (beyond small skew) are never valid.
+    if (challengeTimestamp - now > CHALLENGE_FUTURE_SKEW_MS) return fail("bad_format");
 
-    // Replay protection: check nonce was issued and hasn't been used
-    if (!nonceExists(nonce)) {
+    const createdAt = getNonceCreatedAt(nonce);
+    if (createdAt === undefined) {
       logger.warn("Verification attempt with unknown nonce", { requestId, route: "/api/auth/verify" });
-      return NextResponse.json({
-        verified: false,
-        expiresAt: 0,
-        message: "Challenge nonce not found. Please request a new challenge.",
-      });
+      return fail("nonce_unknown");
     }
+
+    // Timestamp must match what the server issued for this nonce.
+    if (challengeTimestamp !== createdAt) return fail("bad_format");
+
+    if (now - createdAt > CHALLENGE_MAX_AGE_MS) return fail("challenge_expired");
 
     // Wallet binding: the nonce must be redeemed by the key it was issued to.
     // The nonce is consumed either way so a mismatch cannot be retried.
@@ -94,21 +134,12 @@ export async function POST(request: NextRequest): Promise<NextResponse<VerifyRes
 
     if (!consumeNonce(nonce)) {
       logger.warn("Replay attack detected: nonce already used", { requestId, route: "/api/auth/verify" });
-      return NextResponse.json({
-        verified: false,
-        expiresAt: 0,
-        message: "Challenge already used. Please request a new challenge.",
-      });
+      return fail("nonce_used");
     }
 
     if (!ownerMatches) {
       logger.warn("Challenge nonce redeemed by a different public key", { requestId, route: "/api/auth/verify" });
-      return NextResponse.json({
-        verified: false,
-        expiresAt: 0,
-        code: "PUBLIC_KEY_MISMATCH",
-        message: "Challenge was not issued to this public key",
-      });
+      return fail("public_key_mismatch");
     }
 
     // Verify the signature using Stellar SDK's Keypair
@@ -118,29 +149,16 @@ export async function POST(request: NextRequest): Promise<NextResponse<VerifyRes
         Buffer.from(challenge, "utf-8"),
         Buffer.from(signature, "base64")
       );
+      if (!valid) return fail("bad_signature");
 
-      if (!valid) {
-        return NextResponse.json({
-          verified: false,
-          expiresAt: 0,
-          message: "Signature verification failed",
-        });
-      }
-
-      // Verification successful - session valid for 1 hour
       const SESSION_DURATION = 60 * 60 * 1000;
       const expiresAt = now + SESSION_DURATION;
-
       markWalletVerified(publicKey, expiresAt);
-
       return NextResponse.json({ verified: true, expiresAt });
     } catch (verifyError) {
+      // Invalid public key / signature encoding
       logger.error("Verification error", { requestId, route: "/api/auth/verify", error: verifyError });
-      return NextResponse.json({
-        verified: false,
-        expiresAt: 0,
-        message: "Failed to verify signature",
-      });
+      return fail("bad_signature");
     }
   } catch (error) {
     logger.error("Error processing verify request", { requestId, route: "/api/auth/verify", error });
