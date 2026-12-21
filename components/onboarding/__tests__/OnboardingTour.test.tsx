@@ -4,6 +4,7 @@ import React from "react";
 import OnboardingTour, { TOUR_STORAGE_KEY } from "../OnboardingTour";
 import { useSettingsStore, DEFAULT_TOUR_SETTINGS } from "@/store/settingsStore";
 import { useFeatureFlag } from "@/lib/featureFlags";
+import { getLocalOnboardingTourEvents } from "@/lib/marketplaceAnalytics";
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
@@ -28,6 +29,8 @@ vi.mock("next-intl", () => ({
     if (key === "steps.mintInvoiceBody") return "Upload unpaid invoice details and mint a Soroban NFT to request financing.";
     if (key === "steps.smeDashboardTitle") return "SME Dashboard";
     if (key === "steps.smeDashboardBody") return "Track your minted invoices, funding progress, and upcoming repayments.";
+    if (key === "steps.marketplaceVisibilityTitle") return "Marketplace listing";
+    if (key === "steps.marketplaceVisibilityBody") return "See how your invoice appears to investors in the marketplace.";
     if (key === "personaInvestor") return "Investor";
     if (key === "personaSme") return "SME";
     if (key === "selectPersona") return "Select persona";
@@ -52,6 +55,8 @@ describe("OnboardingTour Component", () => {
     // does not throw when it finds a real DOM anchor element.
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
     localStorage.removeItem(TOUR_STORAGE_KEY);
+    localStorage.removeItem("kora-onboarding-tour-analytics");
+    localStorage.removeItem("kora-analytics-opt-out");
     useSettingsStore.setState({
       tour: { ...DEFAULT_TOUR_SETTINGS },
     });
@@ -162,6 +167,65 @@ describe("OnboardingTour Component", () => {
     const raw = localStorage.getItem("kora-settings-store");
     expect(raw).not.toBeNull();
     expect(JSON.parse(raw!).state.tour.stepIndex).toBe(1);
+  });
+
+  // ─── #1198 — privacy-safe tour analytics ─────────────────────────────────
+  it("emits sanitized step-viewed and skipped funnel events", async () => {
+    render(<OnboardingTour />);
+
+    await screen.findByText("Find the right opportunity", {}, { timeout: 2000 });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText("Review invoice details");
+    fireEvent.click(screen.getByRole("button", { name: "Skip tour" }));
+
+    const events = getLocalOnboardingTourEvents();
+    expect(events.map((e) => e.event)).toEqual([
+      "onboarding_tour_step_viewed",
+      "onboarding_tour_step_viewed",
+      "onboarding_tour_skipped",
+    ]);
+    expect(events[1]).toMatchObject({
+      persona: "investor",
+      step_index: 1,
+      step_id: "reviewDetails",
+      total_steps: 5,
+    });
+    for (const event of events) {
+      expect(Object.keys(event).sort()).toEqual([
+        "event",
+        "persona",
+        "step_id",
+        "step_index",
+        "timestamp",
+        "total_steps",
+      ]);
+    }
+  });
+
+  it("emits a completed event when the last step is finished", async () => {
+    useSettingsStore.setState({ tour: { ...DEFAULT_TOUR_SETTINGS, persona: "sme" } });
+    render(<OnboardingTour />);
+
+    await screen.findByText("Mint an invoice", {}, { timeout: 2000 });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText("SME Dashboard");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText("Marketplace listing");
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+
+    const events = getLocalOnboardingTourEvents();
+    expect(events.map((e) => e.event)).toEqual([
+      "onboarding_tour_step_viewed",
+      "onboarding_tour_step_viewed",
+      "onboarding_tour_step_viewed",
+      "onboarding_tour_completed",
+    ]);
+    expect(events.at(-1)).toMatchObject({
+      persona: "sme",
+      step_index: 2,
+      step_id: "marketplaceVisibility",
+      total_steps: 3,
+    });
   });
 
   it("resumes from the persisted step instead of restarting at step 1", async () => {

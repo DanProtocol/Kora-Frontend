@@ -1539,7 +1539,18 @@
     "failureDetails": "Detalhes das Falhas",
     "batchComplete": "Operação em lote concluída. {success} faturas foram processadas com sucesso.",
     "batchPartialFail": " Algumas operações falharam e podem exigir intervenção manual.",
-    "done": "Concluído"
+    "done": "Concluído",
+    "confirmSummary": {
+      "heading": "Resumo dos efeitos",
+      "cancelAction": "Cancelar faturas",
+      "repayAction": "Liquidar faturas",
+      "selected": "Selecionadas",
+      "eligible": "Elegíveis",
+      "skipped": "Ignoradas",
+      "cancelEffect": "{count, plural, one {# fatura não financiada será cancelada.} other {# faturas não financiadas serão canceladas.}} Seleções inelegíveis são ignoradas.",
+      "repayEffect": "{count, plural, one {# fatura vencida será liquidada sequencialmente.} other {# faturas vencidas serão liquidadas sequencialmente.}} Seleções inelegíveis são ignoradas.",
+      "noneEligible": "Nenhuma fatura selecionada é elegível para esta ação."
+    }
   },
   "shareInvoice": {
     "shareButton": "Compartilhar",

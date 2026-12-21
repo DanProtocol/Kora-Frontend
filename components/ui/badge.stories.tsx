@@ -11,7 +11,7 @@ const meta: Meta<typeof Badge> = {
   argTypes: {
     variant: {
       control: { type: 'select' },
-      options: ['default', 'secondary', 'destructive', 'outline'],
+      options: ['default', 'success', 'warning', 'danger', 'info', 'kora', 'outline'],
     },
   },
 };
@@ -49,9 +49,9 @@ export const Outline: Story = {
 export const StatusBadges: Story = {
   render: () => (
     <div className="flex gap-2">
-      <Badge className="bg-green-500">Active</Badge>
-      <Badge className="bg-yellow-500">Pending</Badge>
-      <Badge className="bg-red-500">Inactive</Badge>
+      <Badge variant="success">Active</Badge>
+      <Badge variant="warning">Pending</Badge>
+      <Badge variant="danger">Inactive</Badge>
     </div>
   ),
 };

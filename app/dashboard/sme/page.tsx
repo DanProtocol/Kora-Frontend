@@ -12,6 +12,7 @@ import { RepaymentDialog } from "@/components/invoice/RepaymentDialog";
 import { DashboardSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BatchActionsDisabledNotice } from "@/components/dashboard/BatchActionsDisabledNotice";
+import { BatchConfirmSummary } from "@/components/dashboard/BatchConfirmSummary";
 import {
   prepareCancelInvoice,
   prepareRepayInvoice,
@@ -870,6 +871,11 @@ export default function SMEDashboardPage() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            <BatchConfirmSummary
+              action="cancel"
+              selectedCount={selectedIds.length}
+              eligibleCount={selectedCancelEligible.length}
+            />
             <p className="text-sm text-muted-foreground">
               {t.rich("batchCancel.body", {
                 count: selectedCancelEligible.length,
@@ -907,6 +913,11 @@ export default function SMEDashboardPage() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            <BatchConfirmSummary
+              action="repay"
+              selectedCount={selectedIds.length}
+              eligibleCount={selectedRepayEligible.length}
+            />
             <p className="text-sm text-muted-foreground">
               {t.rich("batchRepay.body", {
                 count: selectedRepayEligible.length,

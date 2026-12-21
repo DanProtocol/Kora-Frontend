@@ -147,6 +147,51 @@ test.describe("Onboarding tour", () => {
       .toBeNull();
   });
 
+  // ─── #1198 — privacy-safe tour analytics ────────────────────────────────
+  test("emits sanitized onboarding tour funnel events", async ({ page }) => {
+    await page.goto("/marketplace");
+
+    const tour = tourDialog(page);
+    await expect(tour).toBeVisible({ timeout: 10_000 });
+    await expect(tour.getByText("Find the right opportunity")).toBeVisible();
+
+    await tour.getByRole("button", { name: "SME" }).click();
+    await tour.getByRole("button", { name: "Next" }).click();
+    await tour.getByRole("button", { name: "Next" }).click();
+    await tour.getByRole("button", { name: "Finish" }).click();
+    await expect(tour).toBeHidden();
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const raw = localStorage.getItem("kora-onboarding-tour-analytics");
+          return raw ? (JSON.parse(raw) as Array<{ event: string }>).map((e) => e.event) : [];
+        })
+      )
+      .toContain("onboarding_tour_completed");
+
+    const events = await page.evaluate(() => {
+      const raw = localStorage.getItem("kora-onboarding-tour-analytics");
+      return raw ? JSON.parse(raw) : [];
+    });
+    const allowedKeys = [
+      "event",
+      "persona",
+      "step_id",
+      "step_index",
+      "timestamp",
+      "total_steps",
+    ];
+    expect(events.length).toBeGreaterThan(0);
+    for (const event of events as Array<Record<string, unknown>>) {
+      expect(Object.keys(event).sort()).toEqual(allowedKeys);
+      expect(["onboarding_tour_step_viewed", "onboarding_tour_completed", "onboarding_tour_skipped"]).toContain(
+        event.event
+      );
+    }
+    expect(JSON.stringify(events)).not.toMatch(/wallet|email|debtor|G[A-Z0-9]{20,}/i);
+  });
+
   // ─── #1125 — resume after a refresh ──────────────────────────────────────
   test("resumes from the saved step after a page refresh", async ({ page }) => {
     // The suite's beforeEach wipes kora-settings-store on every load — including

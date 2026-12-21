@@ -10,6 +10,11 @@ import {
   trackMarketplaceCompareOpen,
   trackMarketplaceFundCta,
   getLocalMarketplaceEvents,
+  buildOnboardingTourPayload,
+  trackOnboardingTourStepViewed,
+  trackOnboardingTourCompleted,
+  trackOnboardingTourSkipped,
+  getLocalOnboardingTourEvents,
 } from "../marketplaceAnalytics";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -156,5 +161,117 @@ describe("marketplace analytics events", () => {
     expect(keys).not.toContain("debtorName");
     expect(keys).not.toContain("issuerName");
     expect(keys).not.toContain("address");
+  });
+});
+
+
+// ─── Onboarding tour funnel analytics (#1198) ─────────────────────────────────
+
+describe("onboarding tour analytics events", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    delete (window as unknown as { gtag?: unknown }).gtag;
+    delete (window as unknown as { plausible?: unknown }).plausible;
+  });
+
+  it("emits step viewed, completed, and skipped events", () => {
+    const input = {
+      persona: "investor",
+      stepIndex: 1,
+      stepId: "reviewDetails",
+      totalSteps: 5,
+    };
+    trackOnboardingTourStepViewed(input);
+    trackOnboardingTourCompleted(input);
+    trackOnboardingTourSkipped(input);
+
+    const events = getLocalOnboardingTourEvents();
+    expect(events.map((e) => e.event)).toEqual([
+      "onboarding_tour_step_viewed",
+      "onboarding_tour_completed",
+      "onboarding_tour_skipped",
+    ]);
+    expect(events[0]).toMatchObject({
+      persona: "investor",
+      step_index: 1,
+      step_id: "reviewDetails",
+      total_steps: 5,
+    });
+  });
+
+  it("strips extra caller fields so no PII can leak into the payload", () => {
+    const payload = buildOnboardingTourPayload("onboarding_tour_step_viewed", {
+      persona: "sme",
+      stepIndex: 2,
+      stepId: "marketplaceVisibility",
+      totalSteps: 3,
+      walletAddress: "GABC123",
+      email: "user@example.com",
+      debtorName: "Acme Corp",
+    } as Parameters<typeof buildOnboardingTourPayload>[1]);
+
+    expect(Object.keys(payload).sort()).toEqual([
+      "event",
+      "persona",
+      "step_id",
+      "step_index",
+      "timestamp",
+      "total_steps",
+    ]);
+    expect(JSON.stringify(payload)).not.toMatch(/GABC123|user@example|Acme/);
+  });
+
+  it("sanitizes unknown persona, invalid step ids, and bad numeric values", () => {
+    const payload = buildOnboardingTourPayload("onboarding_tour_step_viewed", {
+      persona: "admin",
+      stepIndex: Number.NaN,
+      stepId: "free text with spaces",
+      totalSteps: -4,
+    });
+
+    expect(payload.persona).toBe("unknown");
+    expect(payload.step_id).toBe("unknown");
+    expect(payload.step_index).toBe(0);
+    expect(payload.total_steps).toBe(0);
+  });
+
+  it("forwards only allowlisted props to gtag and plausible", () => {
+    const gtag = vi.fn();
+    const plausible = vi.fn();
+    (window as unknown as { gtag?: unknown }).gtag = gtag;
+    (window as unknown as { plausible?: unknown }).plausible = plausible;
+
+    trackOnboardingTourStepViewed({
+      persona: "sme",
+      stepIndex: 0,
+      stepId: "mintInvoice",
+      totalSteps: 3,
+    });
+
+    expect(gtag).toHaveBeenCalledWith("event", "onboarding_tour_step_viewed", {
+      persona: "sme",
+      step_index: 0,
+      step_id: "mintInvoice",
+      total_steps: 3,
+    });
+    expect(plausible).toHaveBeenCalledWith("onboarding_tour_step_viewed", {
+      props: {
+        persona: "sme",
+        step_index: 0,
+        step_id: "mintInvoice",
+        total_steps: 3,
+      },
+    });
+  });
+
+  it("does not record tour events when analytics is opted out", () => {
+    localStorage.setItem("kora-analytics-opt-out", "true");
+    trackOnboardingTourStepViewed({
+      persona: "investor",
+      stepIndex: 0,
+      stepId: "findOpportunity",
+      totalSteps: 5,
+    });
+    expect(getLocalOnboardingTourEvents()).toHaveLength(0);
   });
 });

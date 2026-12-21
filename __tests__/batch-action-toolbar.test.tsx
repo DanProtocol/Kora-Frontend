@@ -368,3 +368,85 @@ describe("BatchResultSummary", () => {
     expect(screen.getByText(/Some operations failed/i)).toBeInTheDocument();
   });
 });
+
+// ─── Batch confirmation effect summary (#1197, #1200) ─────────────────────────
+
+import { BatchConfirmSummary } from "@/components/dashboard/BatchConfirmSummary";
+import { buildBatchConfirmationSummary } from "@/lib/batch/confirmation";
+
+describe("buildBatchConfirmationSummary", () => {
+  it("computes skipped ineligible selections", () => {
+    expect(
+      buildBatchConfirmationSummary({
+        action: "cancel",
+        selectedCount: 5,
+        eligibleCount: 3,
+      })
+    ).toEqual({
+      action: "cancel",
+      selectedCount: 5,
+      eligibleCount: 3,
+      skippedCount: 2,
+      hasEligible: true,
+      hasSkipped: true,
+    });
+  });
+
+  it("clamps eligibleCount to the selected count", () => {
+    const summary = buildBatchConfirmationSummary({
+      action: "repay",
+      selectedCount: 2,
+      eligibleCount: 4,
+    });
+    expect(summary.eligibleCount).toBe(2);
+    expect(summary.skippedCount).toBe(0);
+  });
+
+  it("normalizes negative and non-finite counts to zero", () => {
+    const summary = buildBatchConfirmationSummary({
+      action: "cancel",
+      selectedCount: Number.NaN,
+      eligibleCount: -3,
+    });
+    expect(summary).toMatchObject({
+      selectedCount: 0,
+      eligibleCount: 0,
+      skippedCount: 0,
+      hasEligible: false,
+      hasSkipped: false,
+    });
+  });
+});
+
+describe("BatchConfirmSummary", () => {
+  it("renders selected, eligible and skipped counts with the cancel effect", () => {
+    render(
+      <BatchConfirmSummary action="cancel" selectedCount={4} eligibleCount={2} />
+    );
+    const summary = screen.getByTestId("batch-confirm-summary");
+    expect(summary).toHaveTextContent("Effect summary");
+    expect(summary).toHaveTextContent("4");
+    expect(summary).toHaveTextContent("2");
+    expect(summary).toHaveTextContent("2 unfunded invoices will be cancelled.");
+    expect(summary).toHaveTextContent("Ineligible selections are skipped.");
+  });
+
+  it("renders the repay effect with singular copy for one eligible invoice", () => {
+    render(
+      <BatchConfirmSummary action="repay" selectedCount={1} eligibleCount={1} />
+    );
+    const summary = screen.getByTestId("batch-confirm-summary");
+    expect(summary).toHaveTextContent("1 matured invoice will be repaid sequentially.");
+  });
+
+  it("warns when none of the selected invoices are eligible", () => {
+    render(
+      <BatchConfirmSummary action="cancel" selectedCount={2} eligibleCount={0} />
+    );
+    const summary = screen.getByTestId("batch-confirm-summary");
+    expect(summary).toHaveTextContent(
+      "No selected invoices are eligible for this action."
+    );
+    expect(summary).not.toHaveTextContent("will be cancelled");
+  });
+});

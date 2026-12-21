@@ -1494,7 +1494,18 @@
     "failureDetails": "Failure Details",
     "batchComplete": "Batch operation completed. {success} invoices were successfully processed.",
     "batchPartialFail": " Some operations failed and may require manual intervention.",
-    "done": "Done"
+    "done": "Done",
+    "confirmSummary": {
+      "heading": "Effect summary",
+      "cancelAction": "Cancel invoices",
+      "repayAction": "Repay invoices",
+      "selected": "Selected",
+      "eligible": "Eligible",
+      "skipped": "Skipped",
+      "cancelEffect": "{count, plural, one {# unfunded invoice will be cancelled.} other {# unfunded invoices will be cancelled.}} Ineligible selections are skipped.",
+      "repayEffect": "{count, plural, one {# matured invoice will be repaid sequentially.} other {# matured invoices will be repaid sequentially.}} Ineligible selections are skipped.",
+      "noneEligible": "No selected invoices are eligible for this action."
+    }
   },
   "shareInvoice": {
     "shareButton": "Share",

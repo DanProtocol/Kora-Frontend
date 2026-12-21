@@ -92,6 +92,105 @@ test.describe("Accessibility audit — marketplace (/marketplace)", () => {
   });
 });
 
+// ─── Status badge contrast (Issue #1199) ─────────────────────────────────────
+
+test.describe("Accessibility audit — status badge contrast (light/dark)", () => {
+  test("invoice status badges meet 4.5:1 text contrast in light and dark themes", async ({
+    page,
+  }) => {
+    await page.goto("/marketplace");
+    await page.waitForLoadState("networkidle");
+
+    const badges = page.locator('[data-testid="invoice-status-badge"]');
+    const badgeCount = await badges.count();
+    expect(badgeCount, "expected at least one invoice status badge").toBeGreaterThan(0);
+
+    for (const theme of ["light", "dark"] as const) {
+      await page.evaluate((nextTheme) => {
+        const root = document.documentElement;
+        root.classList.remove("light", "dark");
+        root.classList.add(nextTheme);
+      }, theme);
+
+      const results = await page.evaluate(() => {
+        type RGBA = [number, number, number, number];
+
+        const parseColor = (value: string): RGBA => {
+          const match = value.match(/rgba?\(([^)]+)\)/);
+          if (!match) return [0, 0, 0, 0];
+          const parts = match[1]
+            .split(/[\s,/]+/)
+            .filter(Boolean)
+            .map(Number);
+          return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
+        };
+
+        const composite = (fg: RGBA, bg: [number, number, number]): [number, number, number] => {
+          const alpha = fg[3];
+          return [
+            fg[0] * alpha + bg[0] * (1 - alpha),
+            fg[1] * alpha + bg[1] * (1 - alpha),
+            fg[2] * alpha + bg[2] * (1 - alpha),
+          ];
+        };
+
+        const backgroundColor = (element: Element): [number, number, number] => {
+          const layers: RGBA[] = [];
+          let current: Element | null = element;
+          while (current) {
+            const color = parseColor(getComputedStyle(current).backgroundColor);
+            if (color[3] > 0) layers.push(color);
+            if (color[3] >= 1) break;
+            current = current.parentElement;
+          }
+          let result: [number, number, number] = [255, 255, 255];
+          for (let i = layers.length - 1; i >= 0; i--) {
+            result = composite(layers[i], result);
+          }
+          return result;
+        };
+
+        const luminance = ([r, g, b]: [number, number, number]) => {
+          const channel = (value: number) => {
+            const normalized = value / 255;
+            return normalized <= 0.03928
+              ? normalized / 12.92
+              : Math.pow((normalized + 0.055) / 1.055, 2.4);
+          };
+          return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+        };
+
+        const contrast = (fg: [number, number, number], bg: [number, number, number]) => {
+          const l1 = luminance(fg);
+          const l2 = luminance(bg);
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        };
+
+        return Array.from(
+          document.querySelectorAll<HTMLElement>('[data-testid="invoice-status-badge"]')
+        ).map((badge) => {
+          const style = getComputedStyle(badge);
+          const foreground = parseColor(style.color);
+          const background = backgroundColor(badge);
+          const flattenedForeground = composite(foreground, background);
+          return {
+            label: badge.textContent?.trim() ?? "",
+            ratio: contrast(flattenedForeground, background),
+          };
+        });
+      });
+
+      expect(results.length).toBeGreaterThan(0);
+      for (const result of results) {
+        expect(
+          result.ratio,
+          `${theme} badge "${result.label}" contrast ratio`
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
 // ─── Marketplace card actions (Issue #1176) ──────────────────────────────────
 //
 // Every action rendered on a marketplace card (view, favorite/save, compare,
