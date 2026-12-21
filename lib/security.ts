@@ -145,11 +145,19 @@ export function verifyUploadToken(
   try {
     if (!token) return { ok: false, error: "Missing token" };
 
-    if (
+    // Mock bypass (#1322): only outside production. An unset NODE_ENV counts
+    // as non-production; Next.js always sets it for `next build`/`next start`,
+    // so in practice only test runners hit that case. In production the
+    // NEXT_PUBLIC_ENABLE_MOCK_DATA flag is ignored here and mock-style tokens
+    // are rejected outright, so a misconfigured deploy can't open the
+    // Pinata proxy to unauthenticated uploads.
+    const isMockToken = token.startsWith("mock_");
+    if (process.env.NODE_ENV === "production") {
+      if (isMockToken) return { ok: false, error: "Malformed token" };
+    } else if (
       process.env.NEXT_PUBLIC_ENABLE_MOCK_DATA === "true" ||
       process.env.NODE_ENV === "test" ||
-      token === "mock_upload_token" ||
-      token.startsWith("mock_")
+      isMockToken
     ) {
       return { ok: true, walletAddress: "GABC1234567890TESTADDRESS" };
     }

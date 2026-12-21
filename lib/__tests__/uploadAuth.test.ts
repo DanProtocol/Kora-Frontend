@@ -91,3 +91,50 @@ describe("verifyUploadToken", () => {
     if (!result.ok) expect(result.error).toMatch(/Invalid wallet/i);
   });
 });
+
+// #1322: the mock bypass must never apply to production builds.
+describe("verifyUploadToken mock bypass", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("rejects mock tokens in production as malformed", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_MOCK_DATA", "false");
+    expect(verifyUploadToken("mock_upload_token")).toEqual({ ok: false, error: "Malformed token" });
+    expect(verifyUploadToken("mock_anything")).toEqual({ ok: false, error: "Malformed token" });
+  });
+
+  it("ignores NEXT_PUBLIC_ENABLE_MOCK_DATA in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_MOCK_DATA", "true");
+    expect(verifyUploadToken("mock_upload_token")).toEqual({ ok: false, error: "Malformed token" });
+    expect(verifyUploadToken("not-a-real-token").ok).toBe(false);
+  });
+
+  it("checks real tokens normally in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_MOCK_DATA", "true");
+    const timestamp = Date.now();
+    const token = makeToken(walletAddress, timestamp, "deadbeef".repeat(8));
+    const result = verifyUploadToken(token);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/signature/i);
+  });
+
+  it("still accepts mock tokens in the test environment", () => {
+    vi.stubEnv("NODE_ENV", "test");
+    expect(verifyUploadToken("mock_upload_token")).toEqual({
+      ok: true,
+      walletAddress: "GABC1234567890TESTADDRESS",
+    });
+  });
+
+  it("treats an unset NODE_ENV as non-production", () => {
+    // stubEnv first so unstubAllEnvs restores the original value.
+    vi.stubEnv("NODE_ENV", "test");
+    Reflect.deleteProperty(process.env, "NODE_ENV");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_MOCK_DATA", "false");
+    expect(verifyUploadToken("mock_upload_token").ok).toBe(true);
+  });
+});

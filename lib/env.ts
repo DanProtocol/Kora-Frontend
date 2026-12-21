@@ -278,6 +278,16 @@ function parseEnv() {
     }
   }
 
+  // Upload auth (#1322): verifyUploadToken ignores the mock flag in
+  // production, so mock data in a production build is a misconfiguration.
+  if (mockEnabled && process.env.NODE_ENV === "production") {
+    console.warn(
+      "⚠️  NEXT_PUBLIC_ENABLE_MOCK_DATA=true in a production build. Mock " +
+        "upload tokens are rejected in production; /api/upload still " +
+        "requires a real signed token.",
+    );
+  }
+
   if (!isServer) {
     return clientResult.data;
   }

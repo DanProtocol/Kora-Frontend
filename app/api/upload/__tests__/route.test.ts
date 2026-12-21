@@ -203,6 +203,22 @@ describe("POST /api/upload", () => {
     process.env.NEXT_PUBLIC_ENABLE_MOCK_DATA = origMock;
   });
 
+  it("returns 401 for a mock token in production without calling Pinata (#1322)", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_MOCK_DATA", "true");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { POST } = await import("../route");
+      const res = await POST(makeJsonRequest({ walletAddress: MOCK_WALLET }, MOCK_TOKEN));
+      expect(res.status).toBe(401);
+      expect((await res.json()).error).toMatch(/Malformed token/);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   // ── Pinata JWT not configured ───────────────────────────────────────────────
 
   it("returns 500 when PINATA_JWT env var is not set", async () => {

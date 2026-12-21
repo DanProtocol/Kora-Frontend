@@ -332,6 +332,7 @@ PINATA_JWT=your_pinata_jwt_token
 
 # Feature Flags
 NEXT_PUBLIC_ENABLE_MOCK_DATA=true   # Set to false for live on-chain calls
+                                    # Mock upload tokens (mock_*) work only when NODE_ENV is not production
 NEXT_PUBLIC_ENABLE_DEVTOOLS=true
 NEXT_PUBLIC_ENABLE_COMPARISON=true  # Invoice comparison bar (marketplace); share via ?compare=id1,id2
 NEXT_PUBLIC_ENABLE_ONBOARDING_TOUR=false
