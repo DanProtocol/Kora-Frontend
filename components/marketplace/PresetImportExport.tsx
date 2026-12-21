@@ -1,14 +1,22 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { useInvoiceStore } from "@/store/invoiceStore";
+import { useTranslations } from "next-intl";
+import {
+  checkPresetImportFile,
+  MAX_PRESET_IMPORT_BYTES,
+  useInvoiceStore,
+  type PresetImportError,
+} from "@/store/invoiceStore";
 
 /**
  * PresetImportExport — portable backup/share controls for saved marketplace
  * filter presets. Export downloads (or copies) a versioned JSON artifact;
- * import strictly validates before merging so bad payloads fail closed.
+ * import strictly validates before merging so bad payloads fail closed. Files
+ * over MAX_PRESET_IMPORT_BYTES are rejected before they are read.
  */
 export default function PresetImportExport() {
+  const t = useTranslations("marketplace.presetImport");
   const exportPresetsText = useInvoiceStore((s) => s.exportPresetsText);
   const importPresets = useInvoiceStore((s) => s.importPresets);
   const presetCount = useInvoiceStore((s) => s.savedPresets.length);
@@ -37,10 +45,22 @@ export default function PresetImportExport() {
     }
   };
 
+  const showImportError = ({ code, error }: PresetImportError) => {
+    const text =
+      code === "too_large"
+        ? t("tooLarge", { max: MAX_PRESET_IMPORT_BYTES / 1024 })
+        : code === "empty"
+          ? t("empty")
+          : code === "unreadable"
+            ? t("unreadable")
+            : error;
+    setMessage({ kind: "err", text });
+  };
+
   const handleImportText = (raw: string) => {
     const result = importPresets(raw);
     if (result.error) {
-      setMessage({ kind: "err", text: result.error });
+      showImportError({ code: result.code ?? "invalid", error: result.error });
     } else {
       setMessage({
         kind: "ok",
@@ -52,7 +72,19 @@ export default function PresetImportExport() {
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    handleImportText(await file.text());
+    const rejected = checkPresetImportFile(file);
+    if (rejected) {
+      showImportError(rejected);
+      return;
+    }
+    let raw: string;
+    try {
+      raw = await file.text();
+    } catch {
+      showImportError({ code: "unreadable", error: "The file could not be read." });
+      return;
+    }
+    handleImportText(raw);
   };
 
   return (

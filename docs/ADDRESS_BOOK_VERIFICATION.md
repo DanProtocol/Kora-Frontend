@@ -124,6 +124,15 @@ export function importAddressBook(jsonText: string, options?: { allowUnsigned?: 
 export function exportAddressBook(entries: AddressBookEntry[]): string
 ```
 
+### Encrypted Preferences Import (`components/settings/PreferencesTransfer.tsx`)
+
+The address book in a decrypted preferences file goes through `importAddressBook()`:
+
+- At most `MAX_IMPORT_ENTRIES` (500) entries are processed per file. Existing entries do not count towards the limit.
+- Entries with an invalid G-address, a label longer than `MAX_LABEL_LENGTH` (100), or an address that is already saved are skipped.
+- The status message reports how many entries were added and skipped.
+- Settings are imported even if the address book is unusable.
+
 ### UI Component (`components/wallet/AddressBook.tsx`)
 
 **Badge Display**:

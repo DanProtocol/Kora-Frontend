@@ -196,6 +196,11 @@
     }
   },
   "marketplace": {
+    "presetImport": {
+      "tooLarge": "A importação é maior que {max} KiB. Escolha um arquivo menor ou cole menos texto.",
+      "empty": "Nada para importar. Escolha um arquivo ou cole o JSON das predefinições exportadas.",
+      "unreadable": "Não foi possível ler o arquivo. Tente selecioná-lo novamente."
+    },
     "title": "Mercado de Faturas",
     "subtitle": "Descobrindo oportunidades...",
     "showing": "Exibindo {count} faturas listadas",
@@ -693,6 +698,9 @@
     "goBack": "Voltar"
   },
   "investorDashboard": {
+    "positionReport": {
+      "printFailed": "Não foi possível abrir a janela de impressão. Tente outro navegador."
+    },
     "title": "Painel do Investidor",
     "subtitle": "Acompanhe sua carteira de financiamento de faturas",
     "browseMarketplace": "Explorar Mercado",
@@ -1284,6 +1292,8 @@
       "exported": "Preferências exportadas.",
       "exportFailed": "Não foi possível exportar as preferências.",
       "imported": "Preferências importadas.",
+      "importedWithSkipped": "Preferências importadas. Catálogo de endereços: {added, plural, one {# entrada adicionada} other {# entradas adicionadas}}, {skipped, plural, one {# ignorada} other {# ignoradas}} (inválidas, duplicadas ou acima do limite de {max}).",
+      "importedWithoutAddressBook": "Preferências importadas, mas o catálogo de endereços deste arquivo é inválido e foi ignorado.",
       "importFailed": "Não foi possível importar. Verifique o arquivo e a senha."
     },
     "notifications": {

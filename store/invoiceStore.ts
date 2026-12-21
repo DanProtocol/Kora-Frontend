@@ -312,6 +312,180 @@ export function hydratePresets(value: unknown): SavedMarketplacePreset[] {
   );
 }
 
+// ─── Preset import/export (portable artifact) ────────────────────────────────
+// Serialized artifact shape: `{ "version": 1, "presets": SavedMarketplacePreset[] }`.
+// A bare array is also accepted for forward/backward compatibility. Unknown
+// fields on a preset are tolerated and stripped on import.
+
+/**
+ * Largest preset import accepted, in UTF-8 bytes (64 KiB). Files are checked
+ * by `File.size` before they are read; pasted text is checked before parsing.
+ */
+export const MAX_PRESET_IMPORT_BYTES = 64 * 1024;
+/** Current version of the portable preset artifact envelope. */
+export const PRESET_ARTIFACT_VERSION = 1;
+const MAX_PRESET_NAME_LENGTH = 80;
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === "string");
+}
+
+function sanitizePreset(candidate: unknown): SavedMarketplacePreset | null {
+  if (!candidate || typeof candidate !== "object") return null;
+  const p = candidate as Record<string, unknown>;
+  if (typeof p.id !== "string" || !p.id) return null;
+  if (typeof p.name !== "string" || !p.name.trim()) return null;
+  if (typeof p.createdAt !== "string" || !p.createdAt) return null;
+  const f = p.filters as Record<string, unknown> | null;
+  const s = p.sort as Record<string, unknown> | null;
+  if (!f || !s) return null;
+  if (!isStringArray(f.categories) || !isStringArray(f.jurisdictions) || !isStringArray(f.riskTiers)) return null;
+  if (!Array.isArray(f.aprRange) || f.aprRange.length !== 2) return null;
+  const [minApr, maxApr] = f.aprRange as unknown[];
+  if (typeof minApr !== "number" || typeof maxApr !== "number") return null;
+  if (!Number.isFinite(minApr) || !Number.isFinite(maxApr)) return null;
+  if (typeof f.activeOnly !== "boolean" || typeof f.showExpired !== "boolean") return null;
+  if (!["apr", "amount", "dueDate", "listed"].includes(s.sortBy as string)) return null;
+  if (!["asc", "desc"].includes(s.sortDir as string)) return null;
+  return {
+    id: p.id,
+    name: p.name.trim().slice(0, MAX_PRESET_NAME_LENGTH),
+    filters: {
+      categories: [...(f.categories as string[])],
+      jurisdictions: [...(f.jurisdictions as string[])],
+      riskTiers: [...(f.riskTiers as string[])],
+      aprRange: [minApr, maxApr],
+      activeOnly: f.activeOnly as boolean,
+      showExpired: f.showExpired as boolean,
+    },
+    sort: { sortBy: s.sortBy as SortState["sortBy"], sortDir: s.sortDir as SortState["sortDir"] },
+    createdAt: p.createdAt,
+  };
+}
+
+export type PresetImportErrorCode = "empty" | "too_large" | "unreadable" | "invalid";
+
+export interface PresetImportError {
+  code: PresetImportErrorCode;
+  error: string;
+}
+
+export interface PresetImportResult {
+  imported: number;
+  skipped: number;
+  error?: string;
+  code?: PresetImportErrorCode;
+}
+
+const EMPTY_IMPORT: PresetImportError = {
+  code: "empty",
+  error: "Paste exported preset JSON or choose a file to import.",
+};
+const OVERSIZE_IMPORT: PresetImportError = {
+  code: "too_large",
+  error: `Import is larger than ${MAX_PRESET_IMPORT_BYTES / 1024} KiB — refusing to parse.`,
+};
+
+/** Check a file's size without reading it. Returns null when it may be read. */
+export function checkPresetImportFile(file: Pick<File, "size">): PresetImportError | null {
+  if (file.size > MAX_PRESET_IMPORT_BYTES) return OVERSIZE_IMPORT;
+  if (file.size === 0) return EMPTY_IMPORT;
+  return null;
+}
+
+function exceedsImportCap(raw: string): boolean {
+  // A string never has fewer UTF-8 bytes than UTF-16 units, so a huge paste is
+  // rejected without encoding it.
+  return (
+    raw.length > MAX_PRESET_IMPORT_BYTES ||
+    new TextEncoder().encode(raw).length > MAX_PRESET_IMPORT_BYTES
+  );
+}
+
+/**
+ * Strictly validate an untrusted preset artifact before hydration.
+ * Returns sanitized presets plus counts, or an actionable `error` (fail closed).
+ */
+export function parsePresetImport(raw: string): { presets: SavedMarketplacePreset[] } | PresetImportError {
+  if (typeof raw !== "string") return EMPTY_IMPORT;
+  if (exceedsImportCap(raw)) return OVERSIZE_IMPORT;
+  if (!raw.trim()) return EMPTY_IMPORT;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { code: "invalid", error: "Invalid JSON — export presets again and retry." };
+  }
+  // Accept both the versioned envelope and a bare array (older exports).
+  const list = Array.isArray(parsed)
+    ? parsed
+    : (parsed as { presets?: unknown } | null)?.presets;
+  if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+    const version = (parsed as { version?: unknown }).version;
+    if (version !== undefined && version !== PRESET_ARTIFACT_VERSION) {
+      return { code: "invalid", error: `Unsupported preset version ${String(version)} — expected version ${PRESET_ARTIFACT_VERSION}.` };
+    }
+  }
+  if (!Array.isArray(list)) {
+    return { code: "invalid", error: "Preset file must contain a list of presets." };
+  }
+  if (list.length === 0) {
+    return { code: "invalid", error: "No presets found in this file." };
+  }
+  if (list.length > MAX_SAVED_PRESETS) {
+    return { code: "invalid", error: `Too many presets (${list.length}) — maximum is ${MAX_SAVED_PRESETS}.` };
+  }
+  const presets: SavedMarketplacePreset[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const clean = sanitizePreset(list[i]);
+    if (!clean) {
+      return { code: "invalid", error: `Preset #${i + 1} is invalid (needs id, name, filters, sort) — import aborted, nothing changed.` };
+    }
+    presets.push(clean);
+  }
+  return { presets };
+}
+
+/** Build a shareable artifact string for the given presets. */
+export function buildPresetArtifact(presets: SavedMarketplacePreset[]): string {
+  return JSON.stringify({ version: PRESET_ARTIFACT_VERSION, presets });
+}
+
+/**
+ * Merge imported presets into existing ones without wiping unrelated state.
+ * Same-id presets are skipped; duplicate names get a numeric suffix.
+ */
+export function mergePresets(
+  existing: SavedMarketplacePreset[],
+  incoming: SavedMarketplacePreset[]
+): { merged: SavedMarketplacePreset[]; imported: number; skipped: number } {
+  const merged = [...existing];
+  const ids = new Set(existing.map((p) => p.id));
+  const names = new Set(existing.map((p) => p.name.toLowerCase()));
+  let imported = 0;
+  let skipped = 0;
+  for (const preset of incoming) {
+    if (ids.has(preset.id)) {
+      skipped++;
+      continue;
+    }
+    let name = preset.name;
+    let n = 2;
+    while (names.has(name.toLowerCase())) {
+      name = `${preset.name} (${n++})`;
+    }
+    if (merged.length >= MAX_SAVED_PRESETS) {
+      skipped++;
+      continue;
+    }
+    ids.add(preset.id);
+    names.add(name.toLowerCase());
+    merged.push({ ...preset, name });
+    imported++;
+  }
+  return { merged, imported, skipped };
+}
+
 // ─── Invoice wizard draft helpers ─────────────────────────────────────────────
 
 const INVOICE_DRAFT_STORAGE_KEY = "kora.invoice.wizard.draft";
@@ -416,6 +590,10 @@ export interface InvoiceStoreState {
   isInvoiceWatched: (id: string) => boolean;
   addSavedPreset: (preset: SavedMarketplacePreset) => void;
   removeSavedPreset: (id: string) => void;
+  /** Portable export of saved presets (versioned JSON artifact). */
+  exportPresetsText: () => string;
+  /** Validate + merge a portable artifact; never wipes unrelated state. */
+  importPresets: (raw: string) => PresetImportResult;
   toggleComparison: (id: string) => void;
   /** Replace the whole comparison selection (deduped, capped at 4). */
   setComparisonList: (ids: string[]) => void;
@@ -513,6 +691,17 @@ export const useInvoiceStore = create<InvoiceStoreState>()(
         set((state) => ({
           savedPresets: state.savedPresets.filter((p) => p.id !== id),
         })),
+      exportPresetsText: () => buildPresetArtifact(get().savedPresets),
+      importPresets: (raw) => {
+        const parsed = parsePresetImport(raw);
+        if ("error" in parsed) return { imported: 0, skipped: 0, ...parsed };
+        const { merged, imported, skipped } = mergePresets(
+          get().savedPresets,
+          parsed.presets
+        );
+        set({ savedPresets: merged });
+        return { imported, skipped };
+      },
       toggleComparison: (id) =>
         set((state) => ({
           comparisonList: toggleComparisonId(state.comparisonList, id),

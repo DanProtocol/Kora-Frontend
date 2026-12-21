@@ -5,7 +5,12 @@ import {
   toQueryString,
   fromQueryParams,
   DEFAULT_FILTERS,
+  MAX_PRESET_IMPORT_BYTES,
+  MAX_SAVED_PRESETS,
+  buildPresetArtifact,
+  checkPresetImportFile,
   useInvoiceStore,
+  type SavedMarketplacePreset,
 } from "@/store/invoiceStore";
 import type { Invoice } from "@/types";
 import { getAlertMessage } from "@/hooks/useWatchlistAlerts";
@@ -574,3 +579,80 @@ describe("Store state actions and filter updates", () => {
   });
 });
 
+describe("Preset import/export", () => {
+  const preset = (id: string, name = id): SavedMarketplacePreset => ({
+    id,
+    name,
+    filters: { ...DEFAULT_FILTERS, categories: ["technology"] },
+    sort: { sortBy: "amount", sortDir: "asc" },
+    createdAt: "2026-01-01T00:00:00.000Z",
+  });
+  const importPresets = (raw: string) => useInvoiceStore.getState().importPresets(raw);
+  const saved = () => useInvoiceStore.getState().savedPresets;
+
+  beforeEach(() => {
+    useInvoiceStore.setState({ savedPresets: [] });
+  });
+
+  it("round-trips exported presets", () => {
+    useInvoiceStore.setState({ savedPresets: [preset("a"), preset("b")] });
+    const artifact = useInvoiceStore.getState().exportPresetsText();
+    useInvoiceStore.setState({ savedPresets: [] });
+
+    expect(importPresets(artifact)).toEqual({ imported: 2, skipped: 0 });
+    expect(saved()).toEqual([preset("a"), preset("b")]);
+  });
+
+  it("skips presets that are already saved and renames clashing names", () => {
+    useInvoiceStore.setState({ savedPresets: [preset("a", "Mine")] });
+    const artifact = buildPresetArtifact([preset("a", "Mine"), preset("b", "mine")]);
+
+    expect(importPresets(artifact)).toEqual({ imported: 1, skipped: 1 });
+    expect(importPresets(artifact)).toEqual({ imported: 0, skipped: 2 });
+    expect(saved().map((p) => p.name)).toEqual(["Mine", "mine (2)"]);
+  });
+
+  it("stops at the saved preset limit", () => {
+    useInvoiceStore.setState({
+      savedPresets: Array.from({ length: MAX_SAVED_PRESETS }, (_, i) => preset(`s${i}`)),
+    });
+    expect(importPresets(buildPresetArtifact([preset("new")]))).toEqual({ imported: 0, skipped: 1 });
+    expect(saved()).toHaveLength(MAX_SAVED_PRESETS);
+  });
+
+  it("caps pasted text in UTF-8 bytes, not characters", () => {
+    const json = buildPresetArtifact([preset("a")]);
+    expect(importPresets(json.padEnd(MAX_PRESET_IMPORT_BYTES))).toEqual({ imported: 1, skipped: 0 });
+    expect(importPresets(json.padEnd(MAX_PRESET_IMPORT_BYTES + 1)).code).toBe("too_large");
+
+    // Under the cap in characters, over it in bytes ("€" is three bytes).
+    const multibyte = "€".repeat(Math.ceil(MAX_PRESET_IMPORT_BYTES / 3));
+    expect(multibyte.length).toBeLessThan(MAX_PRESET_IMPORT_BYTES);
+    expect(importPresets(multibyte).code).toBe("too_large");
+  });
+
+  it.each(["", "  \n "])("returns a typed error for empty text (%j)", (raw) => {
+    expect(importPresets(raw)).toMatchObject({ imported: 0, skipped: 0, code: "empty" });
+  });
+
+  it.each([
+    ["text that is not JSON", "hello", "Invalid JSON"],
+    ["a JSON null", "null", "must contain a list"],
+    ["an empty list", "[]", "No presets found"],
+    ["an unknown version", '{"version":2,"presets":[]}', "Unsupported preset version"],
+    ["a malformed preset", '[{"id":"x"}]', "Preset #1 is invalid"],
+    ["too many presets", JSON.stringify(Array(MAX_SAVED_PRESETS + 1).fill({})), "Too many presets"],
+  ])("rejects %s and changes nothing", (_name, raw, error) => {
+    useInvoiceStore.setState({ savedPresets: [preset("keep")] });
+    const result = importPresets(raw);
+    expect(result.code).toBe("invalid");
+    expect(result.error).toContain(error);
+    expect(saved()).toEqual([preset("keep")]);
+  });
+
+  it("checks a file by size alone", () => {
+    expect(checkPresetImportFile({ size: MAX_PRESET_IMPORT_BYTES })).toBeNull();
+    expect(checkPresetImportFile({ size: MAX_PRESET_IMPORT_BYTES + 1 })?.code).toBe("too_large");
+    expect(checkPresetImportFile({ size: 0 })?.code).toBe("empty");
+  });
+});

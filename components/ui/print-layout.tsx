@@ -64,6 +64,16 @@ const PRINT_STYLES = `
     display: block !important;
   }
 
+  /* ── Standalone reports (#1348) ─────────────────────────────── */
+  /* A report portaled into <body> prints alone: everything next to */
+  /* it (page, open drawer, toasts) is hidden.                      */
+  body:has(> [data-print-standalone]) > *:not([data-print-standalone]) {
+    display: none !important;
+  }
+  [data-print-standalone] {
+    display: block !important;
+  }
+
   /* ── Page setup ─────────────────────────────────────────────── */
   @page {
     margin: 18mm 15mm;

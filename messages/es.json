@@ -196,6 +196,11 @@
     }
   },
   "marketplace": {
+    "presetImport": {
+      "tooLarge": "La importación supera los {max} KiB. Elige un archivo más pequeño o pega menos texto.",
+      "empty": "No hay nada que importar. Elige un archivo o pega el JSON de los preajustes exportados.",
+      "unreadable": "No se pudo leer el archivo. Vuelve a seleccionarlo."
+    },
     "title": "Mercado de Facturas",
     "subtitle": "Descubriendo oportunidades...",
     "showing": "Mostrando {count} facturas listadas",
@@ -693,6 +698,9 @@
     "goBack": "Volver"
   },
   "investorDashboard": {
+    "positionReport": {
+      "printFailed": "No se pudo abrir el cuadro de impresión. Prueba con otro navegador."
+    },
     "title": "Panel de Inversor",
     "subtitle": "Sigue tu portafolio de financiamiento de facturas",
     "browseMarketplace": "Explorar Mercado",
@@ -1279,6 +1287,8 @@
       "exported": "Preferencias exportadas.",
       "exportFailed": "No se pudieron exportar las preferencias.",
       "imported": "Preferencias importadas.",
+      "importedWithSkipped": "Preferencias importadas. Libreta de direcciones: {added, plural, one {# entrada añadida} other {# entradas añadidas}}, {skipped, plural, one {# omitida} other {# omitidas}} (no válidas, duplicadas o por encima del límite de {max}).",
+      "importedWithoutAddressBook": "Preferencias importadas, pero la libreta de direcciones de este archivo no es válida y se omitió.",
       "importFailed": "No se pudo importar. Revisa el archivo y la frase de contraseña."
     },
     "notifications": {

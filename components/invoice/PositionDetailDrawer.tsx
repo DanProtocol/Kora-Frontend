@@ -1,8 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { Download, FileText, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import {
   Drawer,
   DrawerContent,
@@ -14,21 +17,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { daysUntil, cn } from "@/lib/utils";
 import { useFormatters } from "@/hooks/useFormatters";
 import CountdownTimer from "@/components/ui/CountdownTimer";
+import { PrintLayout } from "@/components/ui/print-layout";
 import { RepaymentTimeline } from "@/components/invoice/RepaymentTimeline";
 import type { InvoicePosition, InvestorPosition, Invoice } from "@/types";
 import { getMaskedDebtorName } from "@/lib/debtorPrivacy";
-
-const HTML_ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-
-export function escapeHtml(value: unknown): string {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
-}
 
 type PositionLike = InvoicePosition | InvestorPosition;
 
@@ -38,6 +30,46 @@ interface PositionDetailDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   loading?: boolean;
+}
+
+interface ReportSection {
+  title: string;
+  rows: [field: string, value: string][];
+}
+
+/**
+ * Printable position report. Portaled into <body> and only visible in print,
+ * where PrintLayout hides everything else on the page.
+ */
+function PositionReport({ sections }: { sections: ReportSection[] }) {
+  return createPortal(
+    <div data-print-standalone className="hidden print:block">
+      <PrintLayout title="Position Details Report">
+        {sections.map((section) => (
+          <section key={section.title} className="mb-6">
+            <h2 className="mb-2 text-sm font-bold">{section.title}</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col" className="text-start">Field</th>
+                  <th scope="col" className="text-start">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {section.rows.map(([field, value]) => (
+                  <tr key={field}>
+                    <td>{field}</td>
+                    <td>{value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ))}
+      </PrintLayout>
+    </div>,
+    document.body,
+  );
 }
 
 /**
@@ -50,7 +82,53 @@ export function PositionDetailDrawer({
   onOpenChange,
   loading = false,
 }: PositionDetailDrawerProps) {
+  const t = useTranslations("investorDashboard.positionReport");
   const { formatCurrency, formatDate, formatPercentage } = useFormatters();
+  const [printing, setPrinting] = useState(false);
+  const invoiceNumber = invoice?.metadata.invoiceNumber;
+
+  // While the report is mounted, name the PDF after the position. `afterprint`
+  // unmounts it, because print() does not block in every browser.
+  useEffect(() => {
+    if (!printing) return;
+    const pageTitle = document.title;
+    document.title = `Position Details - ${invoiceNumber ?? ""}`;
+    const finish = () => setPrinting(false);
+    window.addEventListener("afterprint", finish);
+    return () => {
+      window.removeEventListener("afterprint", finish);
+      document.title = pageTitle;
+    };
+  }, [printing, invoiceNumber]);
+
+  useEffect(() => {
+    if (!open) setPrinting(false);
+  }, [open]);
+
+  const handleExportPDF = () => {
+    // Mount the report (and PrintLayout's stylesheet) before the dialog opens.
+    flushSync(() => setPrinting(true));
+    try {
+      window.print();
+    } catch {
+      setPrinting(false);
+      toast.error(t("printFailed"));
+    }
+  };
+
+  const exportButton = (
+    <div className="space-y-2 pt-2">
+      <Button
+        onClick={handleExportPDF}
+        variant="outline"
+        className="w-full"
+        disabled={!position || !invoice}
+      >
+        <Download className="w-4 h-4 mr-2" />
+        Export as PDF
+      </Button>
+    </div>
+  );
 
   if (!position || !invoice) {
     return (
@@ -65,6 +143,7 @@ export function PositionDetailDrawer({
             <Skeleton className="h-20 w-full" />
             <Skeleton className="h-20 w-full" />
             <Skeleton className="h-20 w-full" />
+            {exportButton}
           </div>
         </DrawerContent>
       </Drawer>
@@ -78,84 +157,25 @@ export function PositionDetailDrawer({
   const roiStr = formatPercentage(roi, 2);
   const debtorName = getMaskedDebtorName(invoice, true);
 
-  const handleExportPDF = () => {
-    const invoiceAmountStr = formatCurrency(invoice.metadata.amount, invoice.metadata.currency);
-    const investedStr = formatCurrency(position.investedAmount, invoice.metadata.currency);
-    const expectedStr = formatCurrency(position.expectedReturn, invoice.metadata.currency);
-    // Use window.print() for PDF export
-    const printWindow = window.open("", "_blank");
-    if (printWindow) {
-      // Sever the opener link (noopener semantics) before writing content.
-      printWindow.opener = null;
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title>Position Details - ${escapeHtml(invoice.metadata.invoiceNumber)}</title>
-            <style>
-              body { font-family: Arial, sans-serif; margin: 20px; }
-              h1 { color: #333; margin-bottom: 20px; }
-              .section { margin-bottom: 30px; }
-              .section-title { font-weight: bold; font-size: 14px; color: #555; margin-bottom: 10px; }
-              table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-              th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-              th { background-color: #f0f0f0; }
-            </style>
-          </head>
-          <body>
-            <h1>Position Details Report</h1>
-            <div class="section">
-              <div class="section-title">Invoice Information</div>
-              <table>
-                <tr>
-                  <th>Field</th>
-                  <th>Value</th>
-                </tr>
-                <tr>
-                  <td>Invoice Number</td>
-                  <td>${escapeHtml(invoice.metadata.invoiceNumber)}</td>
-                </tr>
-                <tr>
-                  <td>Debtor</td>
-                  <td>${escapeHtml(debtorName)}</td>
-                </tr>
-                <tr>
-                  <td>Invoice Amount</td>
-                  <td>${escapeHtml(invoiceAmountStr)}</td>
-                </tr>
-              </table>
-            </div>
-            <div class="section">
-              <div class="section-title">Position Details</div>
-              <table>
-                <tr>
-                  <th>Field</th>
-                  <th>Value</th>
-                </tr>
-                <tr>
-                  <td>Invested Amount</td>
-                  <td>${escapeHtml(investedStr)}</td>
-                </tr>
-                <tr>
-                  <td>Expected Return</td>
-                  <td>${escapeHtml(expectedStr)}</td>
-                </tr>
-                <tr>
-                  <td>ROI</td>
-                  <td>${escapeHtml(roiStr)}</td>
-                </tr>
-                <tr>
-                  <td>Status</td>
-                  <td>${escapeHtml(position.status)}</td>
-                </tr>
-              </table>
-            </div>
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
-      printWindow.print();
-    }
-  };
+  const report: ReportSection[] = [
+    {
+      title: "Invoice Information",
+      rows: [
+        ["Invoice Number", invoice.metadata.invoiceNumber],
+        ["Debtor", debtorName],
+        ["Invoice Amount", formatCurrency(invoice.metadata.amount, invoice.metadata.currency)],
+      ],
+    },
+    {
+      title: "Position Details",
+      rows: [
+        ["Invested Amount", formatCurrency(position.investedAmount, invoice.metadata.currency)],
+        ["Expected Return", formatCurrency(position.expectedReturn, invoice.metadata.currency)],
+        ["ROI", roiStr],
+        ["Status", position.status],
+      ],
+    },
+  ];
 
   return (
     <Drawer
@@ -304,12 +324,8 @@ export function PositionDetailDrawer({
         )}
 
         {/* Action Buttons */}
-        <div className="space-y-2 pt-2">
-          <Button onClick={handleExportPDF} variant="outline" className="w-full">
-            <Download className="w-4 h-4 mr-2" />
-            Export as PDF
-          </Button>
-        </div>
+        {exportButton}
+        {printing && <PositionReport sections={report} />}
       </DrawerContent>
     </Drawer>
   );

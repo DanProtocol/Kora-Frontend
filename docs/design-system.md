@@ -83,7 +83,7 @@ Reusable building blocks live under `components/ui/`. Every file in that folder 
 | `BottomSheet` | `bottom-sheet.tsx` | Mobile slide-up sheet with drag-handle swipe-to-dismiss, focus trap, Escape, and scroll lock (`lg:hidden`). | Marketplace filters on mobile, secondary market filters. |
 | `Breadcrumb` | `breadcrumb.tsx` | Navigational hierarchy trail with separators and current-page marking. | Page headers where parent context matters (e.g. invoice detail → marketplace). |
 | `BackButton` | `back-button.tsx` | Router-aware back navigation with icon and label. | Detail pages, wizard steps, dashboard drill-downs. |
-| `PrintLayout` | `print-layout.tsx` | Print/PDF export wrapper with `@media print` rules and page-break controls. | Invoice PDF generation and print preview. |
+| `PrintLayout` | `print-layout.tsx` | Print/PDF export wrapper with `@media print` rules and page-break controls. | Invoice PDF generation and print preview. Portal a report into `<body>` inside `[data-print-standalone]` to print it without the rest of the page, as `PositionDetailDrawer` does. |
 
 ### Feedback & state
 

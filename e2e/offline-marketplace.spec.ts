@@ -9,9 +9,22 @@
  *
  * Strategy: load the marketplace online first so TanStack Query fills IndexedDB,
  * then switch the browser context offline and reload to verify cache behaviour.
+ *
+ * The service worker only exists in a production build (next-pwa is disabled in
+ * development), and only caches pages loaded after it has taken control.
  */
 
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+/** Load a page online through the active service worker, so it gets cached. */
+async function visitThroughServiceWorker(page: Page, path: string) {
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.goto(path);
+  await page.waitForFunction(async (url) => {
+    const cache = await caches.open("marketplace-page");
+    return (await cache.match(url)) !== undefined;
+  }, path);
+}
 
 test.describe("Offline marketplace cache", () => {
   test.beforeEach(async ({ page }) => {
@@ -25,30 +38,34 @@ test.describe("Offline marketplace cache", () => {
     // 1. Load marketplace online — this primes the IndexedDB persisted cache.
     await page.goto("/marketplace");
     await page.waitForSelector("a[href^='/marketplace/']", { timeout: 15_000 });
+
+    // 2. Load it again through the service worker, which caches the page.
+    await visitThroughServiceWorker(page, "/marketplace");
+    await page.waitForSelector("a[href^='/marketplace/']", { timeout: 15_000 });
   });
 
   test("marketplace shows cached listings and stale badge when offline", async ({
     page,
     context,
   }) => {
-    // 2. Go offline.
+    // 3. Go offline.
     await context.setOffline(true);
 
-    // 3. Reload — SW serves the shell; TanStack Query restores from IndexedDB.
+    // 4. Reload — SW serves the shell; TanStack Query restores from IndexedDB.
     await page.reload();
     await page.waitForLoadState("domcontentloaded");
 
-    // 4. At least one invoice card should still be visible from cache.
+    // 5. At least one invoice card should still be visible from cache.
     const cards = page.locator("a[href^='/marketplace/']");
     await expect(cards.first()).toBeVisible({ timeout: 10_000 });
 
-    // 5. Stale-data badge should be present (rendered by StaleDataBadge).
-    //    The badge contains the WifiOff icon aria-hidden and text starting with "Offline".
-    const staleBadge = page.locator('[role="status"]').filter({ hasText: /offline/i }).first();
+    // 6. Stale-data badge should be present (rendered by StaleDataBadge).
+    //    Match on its timestamp: the navbar's network status also says "Offline".
+    const staleBadge = page.locator('[role="status"]').filter({ hasText: /last updated/i }).first();
     await expect(staleBadge).toBeVisible();
 
-    // 6. The badge must also contain a "Last updated" timestamp string.
-    await expect(staleBadge).toContainText(/last updated/i);
+    // 7. The badge must also say that the data is cached.
+    await expect(staleBadge).toContainText(/cached data/i);
   });
 
   test("Fund Invoice button is disabled with offline message on detail page", async ({
@@ -60,7 +77,8 @@ test.describe("Offline marketplace cache", () => {
     const href = await firstCard.getAttribute("href");
     expect(href).toBeTruthy();
 
-    // Go offline before navigating to the detail page.
+    // Visit the detail page once online, then open it again offline.
+    await visitThroughServiceWorker(page, href!);
     await context.setOffline(true);
     await page.goto(href!);
     await page.waitForLoadState("domcontentloaded");

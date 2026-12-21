@@ -196,6 +196,11 @@
     }
   },
   "marketplace": {
+    "presetImport": {
+      "tooLarge": "The import is larger than {max} KiB. Choose a smaller file or paste less text.",
+      "empty": "Nothing to import. Choose a file or paste exported preset JSON.",
+      "unreadable": "The file could not be read. Try choosing it again."
+    },
     "title": "Invoice Marketplace",
     "subtitle": "Discovering deals...",
     "showing": "Showing {count} listed invoices",
@@ -693,6 +698,9 @@
     "goBack": "Go Back"
   },
   "investorDashboard": {
+    "positionReport": {
+      "printFailed": "Couldn't open the print dialog. Try another browser."
+    },
     "title": "Investor Dashboard",
     "subtitle": "Track your invoice financing portfolio",
     "browseMarketplace": "Browse Marketplace",
@@ -1279,6 +1287,8 @@
       "exported": "Preferences exported.",
       "exportFailed": "Couldn't export preferences.",
       "imported": "Preferences imported.",
+      "importedWithSkipped": "Preferences imported. Address book: {added, plural, one {# entry added} other {# entries added}}, {skipped, plural, one {# skipped} other {# skipped}} (invalid, duplicate, or over the limit of {max}).",
+      "importedWithoutAddressBook": "Preferences imported, but the address book in this file is invalid and was skipped.",
       "importFailed": "Couldn't import. Check the file and passphrase."
     },
     "notifications": {

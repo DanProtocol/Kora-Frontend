@@ -10,111 +10,15 @@ const withPWA = require("@ducanh2912/next-pwa").default({
   register: true,
   skipWaiting: true,
   disable: process.env.NODE_ENV === "development",
+  // Both default to true and would handle "/" before the home page rule below.
+  cacheStartUrl: false,
+  dynamicStartUrl: false,
 
   // ── Cache rules ────────────────────────────────────────────────────────────
   // Security: never cache wallet, transaction, or auth pages/APIs.
   // These pages handle signing keys and sensitive tx state — must always be
   // fetched fresh from the network.
   buildExcludes: [/middleware-manifest\.json$/],
-
-  runtimeCaching: [
-    // 0. Sensitive wallet, dashboard, transaction, and auth routes — NetworkOnly (never cache)
-    {
-      urlPattern: /^\/(?:dashboard|transactions|invoice\/create|api).*/i,
-      handler: "NetworkOnly",
-    },
-    // 1. Google Fonts stylesheet — stale-while-revalidate
-    {
-      urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-      handler: "StaleWhileRevalidate",
-      options: {
-        cacheName: "google-fonts-stylesheets-v1",
-        expiration: { maxEntries: 4, maxAgeSeconds: 7 * 24 * 60 * 60 },
-      },
-    },
-    // 2. Google Fonts files — cache-first (immutable)
-    {
-      urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-      handler: "CacheFirst",
-      options: {
-        cacheName: "google-fonts-webfonts-v1",
-        expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 60 * 60 },
-        cacheableResponse: { statuses: [0, 200] },
-      },
-    },
-    // 3. Next.js static assets (_next/static) — cache-first (content-hashed)
-    {
-      urlPattern: /^\/_next\/static\/.*/i,
-      handler: "CacheFirst",
-      options: {
-        cacheName: "next-static-assets-v1",
-        expiration: { maxEntries: 200, maxAgeSeconds: 365 * 24 * 60 * 60 },
-        cacheableResponse: { statuses: [0, 200] },
-      },
-    },
-    // 4. Next.js image optimization — stale-while-revalidate
-    {
-      urlPattern: /^\/_next\/image\?.*/i,
-      handler: "StaleWhileRevalidate",
-      options: {
-        cacheName: "next-image-cache-v1",
-        expiration: { maxEntries: 64, maxAgeSeconds: 24 * 60 * 60 },
-      },
-    },
-    // 5. Public static files (wallets, icons, fonts, og-image) — cache-first
-    {
-      urlPattern: /^\/(?:icons|wallets|fonts|og-image\.png|favicon\.ico).*/i,
-      handler: "CacheFirst",
-      options: {
-        cacheName: "static-public-v1",
-        expiration: { maxEntries: 64, maxAgeSeconds: 30 * 24 * 60 * 60 },
-        cacheableResponse: { statuses: [0, 200] },
-      },
-    },
-    // 5b. PWA manifest — now a locale-aware route (#988), so cache-first would
-    // pin the first locale's shortcuts for 30 days. Revalidate on every use and
-    // keep a short-lived cache so an offline install still resolves.
-    {
-      urlPattern: /^\/manifest\.json$/i,
-      handler: "StaleWhileRevalidate",
-      options: {
-        cacheName: "pwa-manifest-v1",
-        expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 },
-        cacheableResponse: { statuses: [0, 200] },
-      },
-    },
-    // 6. Marketplace page + detail pages — stale-while-revalidate (safe to serve cached).
-    // /marketplace and /marketplace/[id] are read-only views; no sensitive data.
-    // Wallet/signing routes are excluded by rule 0 above and never reach this rule.
-    {
-      urlPattern: /^\/marketplace(\/[^/]+)?(\?.*)?$/i,
-      handler: "StaleWhileRevalidate",
-      options: {
-        cacheName: "marketplace-page",
-        expiration: { maxEntries: 32, maxAgeSeconds: 5 * 60 },
-      },
-    },
-    // 7. Home page — stale-while-revalidate
-    {
-      urlPattern: /^\/$/,
-      handler: "StaleWhileRevalidate",
-      options: {
-        cacheName: "home-page",
-        expiration: { maxEntries: 2, maxAgeSeconds: 5 * 60 },
-      },
-    },
-    // 8. IPFS gateway images — stale-while-revalidate
-    {
-      urlPattern:
-        /^https:\/\/(?:gateway\.pinata\.cloud|ipfs\.io|cloudflare-ipfs\.com|dweb\.link|[a-z0-9]+\.ipfs\.dweb\.link)\/.*/i,
-      handler: "StaleWhileRevalidate",
-      options: {
-        cacheName: "ipfs-assets",
-        expiration: { maxEntries: 64, maxAgeSeconds: 7 * 24 * 60 * 60 },
-        cacheableResponse: { statuses: [0, 200] },
-      },
-    },
-  ],
 
   // Offline fallback — shown when a navigation request fails and no cache hit
   fallbacks: {
@@ -124,6 +28,131 @@ const withPWA = require("@ducanh2912/next-pwa").default({
   // Security boundary: exclude wallet, dashboard, signing, and API routes from SW fallback intercept
   // so they return a true browser network error instead of a stale cached page/shell offline.
   workboxOptions: {
+    // next-pwa only reads `runtimeCaching` from here. At the top level it is
+    // ignored, and its defaults (which cache pages and /api/ responses) apply.
+    //
+    // Workbox tests a RegExp against the full URL (`https://host/path?query`), so
+    // a pattern anchored on the path never matches. Same-origin rules therefore
+    // match on `url.pathname`, which also leaves out the query string.
+    //
+    // Each function is copied into sw.js as source text: it must not use
+    // anything declared outside itself. The first matching rule wins.
+    runtimeCaching: [
+      // 0. Sensitive wallet, dashboard, transaction, and auth routes — NetworkOnly (never cache).
+      // Must stay first. It has no `options` on purpose: next-pwa only adds the
+      // /offline fallback to rules that have them, and these must fail for real.
+      {
+        urlPattern: ({ sameOrigin, url }) =>
+          sameOrigin &&
+          /^\/(?:dashboard|transactions|invoice\/create|api)(?:\/|$)/i.test(url.pathname),
+        handler: "NetworkOnly",
+      },
+      // 1. Google Fonts stylesheet — stale-while-revalidate
+      {
+        urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+        handler: "StaleWhileRevalidate",
+        options: {
+          cacheName: "google-fonts-stylesheets-v1",
+          expiration: { maxEntries: 4, maxAgeSeconds: 7 * 24 * 60 * 60 },
+        },
+      },
+      // 2. Google Fonts files — cache-first (immutable)
+      {
+        urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+        handler: "CacheFirst",
+        options: {
+          cacheName: "google-fonts-webfonts-v1",
+          expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 60 * 60 },
+          cacheableResponse: { statuses: [0, 200] },
+        },
+      },
+      // 3. Next.js static assets (_next/static) — cache-first (content-hashed)
+      {
+        urlPattern: ({ sameOrigin, url }) =>
+          sameOrigin && url.pathname.startsWith("/_next/static/"),
+        handler: "CacheFirst",
+        options: {
+          cacheName: "next-static-assets-v1",
+          expiration: { maxEntries: 200, maxAgeSeconds: 365 * 24 * 60 * 60 },
+          cacheableResponse: { statuses: [0, 200] },
+        },
+      },
+      // 4. Next.js image optimization — stale-while-revalidate
+      {
+        urlPattern: ({ sameOrigin, url }) =>
+          sameOrigin && url.pathname === "/_next/image",
+        handler: "StaleWhileRevalidate",
+        options: {
+          cacheName: "next-image-cache-v1",
+          expiration: { maxEntries: 64, maxAgeSeconds: 24 * 60 * 60 },
+        },
+      },
+      // 5. Public static files (wallets, icons, fonts, og-image) — cache-first
+      {
+        urlPattern: ({ sameOrigin, url }) =>
+          sameOrigin &&
+          /^\/(?:(?:icons|wallets|fonts)\/.+|og-image\.png|favicon\.ico)$/i.test(url.pathname),
+        handler: "CacheFirst",
+        options: {
+          cacheName: "static-public-v1",
+          expiration: { maxEntries: 64, maxAgeSeconds: 30 * 24 * 60 * 60 },
+          cacheableResponse: { statuses: [0, 200] },
+        },
+      },
+      // 5b. PWA manifest — now a locale-aware route (#988), so cache-first would
+      // pin the first locale's shortcuts for 30 days. Revalidate on every use and
+      // keep a short-lived cache so an offline install still resolves.
+      {
+        urlPattern: ({ sameOrigin, url }) =>
+          sameOrigin && url.pathname === "/manifest.json",
+        handler: "StaleWhileRevalidate",
+        options: {
+          cacheName: "pwa-manifest-v1",
+          expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 },
+          cacheableResponse: { statuses: [0, 200] },
+        },
+      },
+      // 6. Marketplace page + detail pages — stale-while-revalidate (safe to serve cached).
+      // /marketplace and /marketplace/[id] are read-only views; no sensitive data.
+      // Wallet/signing routes are excluded by rule 0 above and never reach this rule.
+      {
+        urlPattern: ({ sameOrigin, url }) =>
+          sameOrigin && /^\/marketplace(?:\/[^/]+)?$/i.test(url.pathname),
+        handler: "StaleWhileRevalidate",
+        options: {
+          cacheName: "marketplace-page",
+          expiration: { maxEntries: 32, maxAgeSeconds: 5 * 60 },
+        },
+      },
+      // 7. Home page — stale-while-revalidate
+      {
+        urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname === "/",
+        handler: "StaleWhileRevalidate",
+        options: {
+          cacheName: "home-page",
+          expiration: { maxEntries: 2, maxAgeSeconds: 5 * 60 },
+        },
+      },
+      // 8. IPFS gateway images — stale-while-revalidate
+      {
+        urlPattern:
+          /^https:\/\/(?:gateway\.pinata\.cloud|ipfs\.io|cloudflare-ipfs\.com|dweb\.link|[a-z0-9]+\.ipfs\.dweb\.link)\/.*/i,
+        handler: "StaleWhileRevalidate",
+        options: {
+          cacheName: "ipfs-assets",
+          expiration: { maxEntries: 64, maxAgeSeconds: 7 * 24 * 60 * 60 },
+          cacheableResponse: { statuses: [0, 200] },
+        },
+      },
+      // 9. Every other page — NetworkOnly. Nothing is stored; the rule only exists
+      // so an offline navigation falls back to /offline (`options` enables it).
+      {
+        urlPattern: ({ request, sameOrigin }) =>
+          sameOrigin && request.mode === "navigate",
+        handler: "NetworkOnly",
+        options: {},
+      },
+    ],
     navigateFallbackDenylist: [
       /^\/(?:dashboard|transactions|invoice\/create|api).*/i,
     ],

@@ -15,11 +15,34 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSettingsStore, sanitizeSettings } from "@/store/settingsStore";
 import { useWalletStore } from "@/store";
+import { importAddressBook, MAX_IMPORT_ENTRIES } from "@/lib/addressBookImport";
 import { decryptPreferences, encryptPreferences } from "@/lib/preferencesCrypto";
 
 const MIN_PASSPHRASE_LENGTH = 8;
 
-type Status = { kind: "success" | "error"; message: string } | null;
+type Status = { kind: "success" | "warning" | "error"; message: string } | null;
+
+const STATUS_CLASSES = {
+  success: "text-sm text-emerald-400",
+  warning: "text-sm text-amber-400",
+  error: "text-sm text-red-400",
+};
+
+/**
+ * Add the valid entries of a decrypted address book to the wallet store.
+ * Returns how many were added and skipped, or null when the whole book was
+ * unusable (not a list, or too large).
+ */
+function importEntries(addressBook: unknown): { added: number; skipped: number } | null {
+  const store = useWalletStore.getState();
+  const { imported, rejected, warnings } = importAddressBook(
+    JSON.stringify({ addressBook }),
+    { existingAddresses: store.addressBook.map((entry) => entry.address) },
+  );
+  if (imported.length === 0 && rejected.length === 0 && warnings.length > 0) return null;
+  for (const { address, label } of imported) store.addAddressBookEntry(address, label);
+  return { added: imported.length, skipped: rejected.length };
+}
 
 export function PreferencesTransfer() {
   const t = useTranslations("settings.transfer");
@@ -72,15 +95,21 @@ export function PreferencesTransfer() {
       store.setTourSettings(tour);
       store.setConcentrationThresholds(concentration.thresholds);
 
-      if (Array.isArray(data?.addressBook)) {
-        const { addAddressBookEntry } = useWalletStore.getState();
-        for (const entry of data.addressBook) {
-          if (entry && typeof entry.address === "string") {
-            addAddressBookEntry(entry.address, typeof entry.label === "string" ? entry.label : "");
-          }
-        }
+      // Settings are already applied: a bad address book must not undo them.
+      const book =
+        data?.addressBook === undefined
+          ? { added: 0, skipped: 0 }
+          : importEntries(data.addressBook);
+      if (!book) {
+        setStatus({ kind: "warning", message: t("importedWithoutAddressBook") });
+      } else if (book.skipped > 0) {
+        setStatus({
+          kind: "warning",
+          message: t("importedWithSkipped", { ...book, max: MAX_IMPORT_ENTRIES }),
+        });
+      } else {
+        setStatus({ kind: "success", message: t("imported") });
       }
-      setStatus({ kind: "success", message: t("imported") });
     } catch {
       setStatus({ kind: "error", message: t("importFailed") });
     } finally {
@@ -141,9 +170,7 @@ export function PreferencesTransfer() {
       {status && (
         <p
           role={status.kind === "error" ? "alert" : "status"}
-          className={
-            status.kind === "error" ? "text-sm text-red-400" : "text-sm text-emerald-400"
-          }
+          className={STATUS_CLASSES[status.kind]}
         >
           {status.message}
         </p>
