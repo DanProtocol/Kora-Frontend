@@ -1512,6 +1512,19 @@
     "invoiceCancelled": "تم إلغاء الفاتورة",
     "invoiceCancelledDesc": "تم إلغاء الفاتورة رقم {tokenId}"
   },
+  "fileInput": {
+    "validating": "جارٍ التحقق من ملف PDF…",
+    "progressLabel": "تقدم التحقق من ملف PDF",
+    "cancel": "إلغاء",
+    "cancelLabel": "إلغاء التحقق من ملف PDF",
+    "errors": {
+      "tooLarge": "الملف كبير جدًا (الحد الأقصى {maxSizeMB}ميغابايت): {filename}",
+      "invalidType": "يتم قبول ملفات PDF فقط: {filename}",
+      "invalidHeader": "يتم قبول ملفات PDF فقط",
+      "empty": "الملف فارغ",
+      "invalidSelection": "اختيار ملف غير صالح"
+    }
+  },
   "language": {
     "label": "اللغة",
     "en": "English",

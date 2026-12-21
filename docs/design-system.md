@@ -257,3 +257,45 @@ These are documented here so they are not copied into new components.
 
 No Storybook script is wired (see [Storybook](#storybook)), so these states are not yet covered by stories. When adding them, create `components/wallet/WalletConnectModal.stories.tsx` with one story per row of the table above, and add the snapshot to `__tests__/stories.snapshot.test.tsx`.
 
+## Status Badge Contrast Audit (Light / Dark)
+
+Source: `components/ui/badge.tsx` (`Badge`, `RiskBadge`) and
+`components/invoice/InvoiceStatusBadge.tsx`. Status badges previously used
+fixed `-400`/`-500` Tailwind text colors, which pass on the dark surface
+(`zinc-950`) but fall below WCAG AA on light surfaces (and vice versa). Badge
+text now pairs a darker shade in light mode with a lighter shade in dark mode:
+
+- Text: `text-<hue>-700` (amber/yellow/orange use `-800`) in light,
+  `dark:text-<hue>-300` in dark.
+- Tint + border: `bg-<hue>-500/10 border-<hue>-600/30` in light,
+  `dark:bg-<hue>-400/10 dark:border-<hue>-400/30` in dark.
+- Tooltips use semantic tokens (`border-border`, `bg-popover`,
+  `text-popover-foreground`, `text-muted-foreground`, `text-primary`) instead of
+  hardcoded zinc/kora palette values.
+
+Contrast ratios below are measured for badge text over the composited 10%
+badge tint on the theme surface (`#ffffff` light, `#0a0a0a` dark). WCAG AA for
+normal text requires **≥ 4.5:1**.
+
+| Hue | Light text | Dark text | Light ratio | Dark ratio |
+| --- | --- | --- | --- | --- |
+| zinc (draft / pending_mint / cancelled) | `text-zinc-600` | `dark:text-zinc-400` | 6.19:1 | 7.77:1 |
+| teal (listed / partially_funded / active) | `text-teal-700` | `dark:text-teal-300` | 5.00:1 | 10.51:1 |
+| blue (fully_funded) | `text-blue-700` | `dark:text-blue-300` | 5.99:1 | 9.00:1 |
+| green (repaid / Badge success) | `text-green-700` | `dark:text-green-300` | 4.60:1 | 10.86:1 |
+| red (defaulted / Badge danger) | `text-red-700` | `dark:text-red-300` | 5.66:1 | 8.72:1 |
+| emerald (risk A / AAA) | `text-emerald-700` | `dark:text-emerald-300` | 4.99:1 | 10.24:1 |
+| amber (expired / risk C / Badge warning) | `text-amber-800` | `dark:text-amber-300` | 6.56:1 | 10.50:1 |
+| yellow (risk BBB) | `text-yellow-800` | `dark:text-yellow-300` | 6.40:1 | 11.28:1 |
+| orange (risk BB) | `text-orange-800` | `dark:text-orange-300` | 6.60:1 | 9.50:1 |
+
+All pairs meet WCAG AA in both themes. Colour is never the sole signal: risk
+tiers include an icon and text label, and invoice statuses include text labels
+plus icons/dots.
+
+Regression coverage:
+
+- Unit: `__tests__/status-badge-contrast.test.tsx` asserts every risk tier,
+  invoice status and semantic badge variant carries light and dark text classes.
+- Browser: `e2e/a11y-audit.spec.ts` → “status badge contrast (light/dark)”
+  measures rendered contrast on `/marketplace` in both themes.

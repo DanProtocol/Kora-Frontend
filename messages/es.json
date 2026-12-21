@@ -1514,6 +1514,19 @@
     "invoiceCancelled": "Factura Cancelada",
     "invoiceCancelledDesc": "La factura #{tokenId} ha sido cancelada"
   },
+  "fileInput": {
+    "validating": "Validando PDF…",
+    "progressLabel": "Progreso de validación del PDF",
+    "cancel": "Cancelar",
+    "cancelLabel": "Cancelar la validación del PDF",
+    "errors": {
+      "tooLarge": "El archivo es demasiado grande (máx. {maxSizeMB}MB): {filename}",
+      "invalidType": "Solo se aceptan archivos PDF: {filename}",
+      "invalidHeader": "Solo se aceptan archivos PDF",
+      "empty": "El archivo está vacío",
+      "invalidSelection": "Selección de archivo no válida"
+    }
+  },
   "language": {
     "label": "Idioma",
     "en": "English",

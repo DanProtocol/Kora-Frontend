@@ -3,10 +3,23 @@
 import * as React from "react";
 import { type FileRejection, useDropzone } from "react-dropzone";
 import { UploadCloud, FileText, Trash2, ExternalLink } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { safeExternalUrl } from "@/lib/security";
-import { isValidPdfMagicBytes } from "@/lib/pdfValidation";
+import {
+  isValidPdfMagicBytes,
+  PdfValidationAbortedError,
+} from "@/lib/pdfValidation";
 import { MAX_INVOICE_PDF_BYTES } from "@/lib/validations/upload";
+import { PdfValidationProgress } from "@/components/invoice/PdfValidationProgress";
+
+function useSafeFileInputTranslations() {
+  try {
+    return useTranslations("fileInput");
+  } catch {
+    return null;
+  }
+}
 
 export interface FileInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue"> {
   label?: string;
@@ -53,6 +66,41 @@ const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
 
     const [selectedFile, setSelectedFile] = React.useState<SelectedFile | null>(null);
     const [localError, setLocalError] = React.useState("");
+    const [isValidating, setIsValidating] = React.useState(false);
+    const [validationProgress, setValidationProgress] = React.useState(0);
+    const abortControllerRef = React.useRef<AbortController | null>(null);
+    const translate = useSafeFileInputTranslations();
+
+    const tr = React.useCallback(
+      (
+        key: string,
+        fallback: string,
+        values?: Record<string, string | number>
+      ) => {
+        let template = fallback;
+        if (translate) {
+          try {
+            template = translate(key, values);
+          } catch {
+            template = fallback;
+          }
+        }
+        if (values) {
+          for (const [name, value] of Object.entries(values)) {
+            template = template.replace(new RegExp(`\\{${name}\\}`, "g"), String(value));
+          }
+        }
+        return template;
+      },
+      [translate]
+    );
+
+    React.useEffect(() => {
+      return () => {
+        abortControllerRef.current?.abort();
+        abortControllerRef.current = null;
+      };
+    }, []);
 
     React.useEffect(() => {
       if (value) {
@@ -78,13 +126,23 @@ const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
 
         let errorMsg = "";
         if (rejectedFiles.length > 0) {
-          const err = rejectedFiles[0].errors[0];
+          const rejected = rejectedFiles[0];
+          const err = rejected.errors[0];
+          const rejectedName = rejected.file?.name ?? "";
           if (err.code === "file-too-large") {
-            errorMsg = `File is too large (max ${maxSizeMB}MB)`;
+            errorMsg = tr(
+              "errors.tooLarge",
+              `File is too large (max ${maxSizeMB}MB): ${rejectedName}`,
+              { maxSizeMB, filename: rejectedName }
+            );
           } else if (err.code === "file-invalid-type") {
-            errorMsg = "Only PDF files are accepted";
+            errorMsg = tr(
+              "errors.invalidType",
+              `Only PDF files are accepted: ${rejectedName}`,
+              { filename: rejectedName }
+            );
           } else {
-            errorMsg = err.message || "Invalid file selection";
+            errorMsg = err.message || tr("errors.invalidSelection", "Invalid file selection");
           }
           setLocalError(errorMsg);
         } else {
@@ -93,29 +151,72 @@ const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
 
         if (acceptedFiles.length > 0) {
           const file = acceptedFiles[0];
-          const isValidPdf = await isValidPdfMagicBytes(file);
-          if (!isValidPdf) {
-            setLocalError("Only PDF files are accepted");
+          if (file.size === 0) {
+            setLocalError(tr("errors.empty", "File is empty"));
             setSelectedFile(null);
             return;
           }
 
-          setSelectedFile(file);
-          if (onChange) {
-            const event = {
-              target: {
-                name: props.name,
-                value: file,
-                files: acceptedFiles,
-                id: inputId,
+          abortControllerRef.current?.abort();
+          const controller = new AbortController();
+          abortControllerRef.current = controller;
+          setIsValidating(true);
+          setValidationProgress(0);
+
+          try {
+            const isValidPdf = await isValidPdfMagicBytes(file, {
+              signal: controller.signal,
+              onProgress: (percent) => {
+                if (!controller.signal.aborted) {
+                  setValidationProgress(percent);
+                }
               },
-            } as unknown as React.ChangeEvent<HTMLInputElement>;
-            onChange(event);
+            });
+
+            if (controller.signal.aborted) return;
+
+            if (!isValidPdf) {
+              setLocalError(tr("errors.invalidHeader", "Only PDF files are accepted"));
+              setSelectedFile(null);
+              return;
+            }
+
+            setSelectedFile(file);
+            if (onChange) {
+              const event = {
+                target: {
+                  name: props.name,
+                  value: file,
+                  files: acceptedFiles,
+                  id: inputId,
+                },
+              } as unknown as React.ChangeEvent<HTMLInputElement>;
+              onChange(event);
+            }
+          } catch (error) {
+            if (error instanceof PdfValidationAbortedError || controller.signal.aborted) {
+              return;
+            }
+            setLocalError(tr("errors.invalidSelection", "Invalid file selection"));
+          } finally {
+            if (abortControllerRef.current === controller) {
+              abortControllerRef.current = null;
+              setIsValidating(false);
+              setValidationProgress(0);
+            }
           }
         }
       },
-      [onChange, props.name, maxSizeMB, disabled, inputId]
+      [onChange, props.name, maxSizeMB, disabled, inputId, tr]
     );
+
+    const cancelValidation = React.useCallback(() => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      setIsValidating(false);
+      setValidationProgress(0);
+      setLocalError("");
+    }, []);
 
     const removeFile = (e: React.MouseEvent) => {
       e.stopPropagation();
@@ -139,7 +240,7 @@ const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
       accept: { "application/pdf": [".pdf"] },
       maxFiles: 1,
       maxSize: maxSizeMB * 1024 * 1024,
-      disabled,
+      disabled: disabled || isValidating,
     });
 
     const formatBytes = (bytes: number) => {
@@ -185,7 +286,7 @@ const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
             "relative rounded-xl border border-dashed border-input bg-card/45 p-6 text-center cursor-pointer transition-all",
             "hover:border-zinc-700 hover:bg-card/70 focus-within:ring-1 focus-within:ring-ring/50 focus-within:border-ring",
             isDragActive && "border-primary bg-primary/5",
-            disabled && "cursor-not-allowed opacity-50 hover:bg-card/45 hover:border-input",
+            (disabled || isValidating) && "cursor-not-allowed opacity-50 hover:bg-card/45 hover:border-input",
             success && !activeError && "border-emerald-500/50 bg-emerald-500/5",
             activeError && "border-destructive/50 bg-destructive/5",
             className
@@ -200,7 +301,12 @@ const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
             {...getInputProps()}
           />
 
-          {!selectedFile ? (
+          {isValidating ? (
+            <PdfValidationProgress
+              progress={validationProgress}
+              onCancel={cancelValidation}
+            />
+          ) : !selectedFile ? (
             <div className="flex flex-col items-center justify-center space-y-2">
               <div className="rounded-full bg-zinc-900 border border-zinc-800 p-2.5 text-zinc-400 transition-transform">
                 <UploadCloud className="h-6 w-6 text-primary" />

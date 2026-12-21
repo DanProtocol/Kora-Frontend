@@ -1496,6 +1496,19 @@
     "invoiceCancelled": "Invoice Cancelled",
     "invoiceCancelledDesc": "Invoice #{tokenId} has been cancelled"
   },
+  "fileInput": {
+    "validating": "Validating PDF…",
+    "progressLabel": "PDF validation progress",
+    "cancel": "Cancel",
+    "cancelLabel": "Cancel PDF validation",
+    "errors": {
+      "tooLarge": "File is too large (max {maxSizeMB}MB): {filename}",
+      "invalidType": "Only PDF files are accepted: {filename}",
+      "invalidHeader": "Only PDF files are accepted",
+      "empty": "File is empty",
+      "invalidSelection": "Invalid file selection"
+    }
+  },
   "language": {
     "label": "Language",
     "en": "English",

@@ -31,7 +31,6 @@ import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useInvoiceStore, DEFAULT_FILTERS } from "@/store";
 import { Container } from "@/components/layout/Container";
 import { cn } from "@/lib/utils";
-import { sanitizeQueryParam } from "@/lib/security";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { ComparisonBar } from "@/components/marketplace/ComparisonBar";
@@ -45,6 +44,11 @@ import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
 import { useMarketplaceScrollReset } from "@/hooks/useMarketplaceScrollReset";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { buildMarketplaceFilterFingerprint } from "@/lib/marketplaceFilterFingerprint";
+import { buildMarketplaceQuery, parseMarketplaceUrlState } from "@/lib/marketplaceUrlState";
+import {
+  registerLocaleSwitchStateProvider,
+  registerLocaleSwitchStateRestorer,
+} from "@/i18n/localeSwitchPreservation";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useRovingTabIndex } from "@/hooks/useRovingTabIndex";
 import { useLoadMoreFocus } from "@/hooks/useLoadMoreFocus";
@@ -308,35 +312,15 @@ function MarketplaceContent() {
   useEffect(() => {
     if (isUrlHydrated) return;
 
-    const categories = searchParams.get("categories")?.split(",").filter(Boolean) || [];
-    const jurisdictions = searchParams.get("jurisdictions")?.split(",").filter(Boolean) || [];
-    const riskTiers = searchParams.get("riskTiers")?.split(",").filter(Boolean) || [];
-
-    const minApr = searchParams.get("minApr") ? Number(searchParams.get("minApr")) : 0;
-    const maxApr = searchParams.get("maxApr") ? Number(searchParams.get("maxApr")) : 50;
-
-    const activeOnly = searchParams.get("activeOnly") === "true";
-    const showExpired =
-      searchParams.get("showExpired") === "true" || searchParams.get("showExpired") === "1";
-    const sortByParam = searchParams.get("sortBy") || "apr_desc";
-    const qParam = sanitizeQueryParam(searchParams.get("q"));
-
-    const urlPageSize = Number(searchParams.get("pageSize") || MARKETPLACE_PAGE_SIZE);
-
-    setPageSize(
-      Number.isFinite(urlPageSize) && urlPageSize > 0 ? urlPageSize : MARKETPLACE_PAGE_SIZE
+    const initialState = parseMarketplaceUrlState(
+      searchParams.toString(),
+      MARKETPLACE_PAGE_SIZE
     );
 
-    setFilters({
-      categories,
-      jurisdictions,
-      riskTiers,
-      aprRange: [minApr, maxApr],
-      activeOnly,
-      showExpired,
-    });
-    setSortBy(sortByParam);
-    setSearchQuery(qParam);
+    setPageSize(initialState.pageSize);
+    setFilters(initialState.filters);
+    setSortBy(initialState.sortBy);
+    setSearchQuery(initialState.q);
 
     setIsUrlHydrated(true);
   }, [searchParams, isUrlHydrated, setFilters, setSortBy, setSearchQuery]);
@@ -359,43 +343,41 @@ function MarketplaceContent() {
   useEffect(() => {
     if (!isUrlHydrated) return;
 
-    const params = new URLSearchParams();
-
-    if (debouncedFilters.categories && debouncedFilters.categories.length > 0) {
-      params.set("categories", debouncedFilters.categories.join(","));
-    }
-    if (debouncedFilters.jurisdictions && debouncedFilters.jurisdictions.length > 0) {
-      params.set("jurisdictions", debouncedFilters.jurisdictions.join(","));
-    }
-    if (debouncedFilters.riskTiers && debouncedFilters.riskTiers.length > 0) {
-      params.set("riskTiers", debouncedFilters.riskTiers.join(","));
-    }
-    if (debouncedFilters.aprRange) {
-      const [min, max] = debouncedFilters.aprRange;
-      if (min > 0) params.set("minApr", min.toString());
-      if (max < 50) params.set("maxApr", max.toString());
-    }
-    if (debouncedFilters.activeOnly) {
-      params.set("activeOnly", "true");
-    }
-    if (debouncedFilters.showExpired) {
-      params.set("showExpired", "true");
-    }
-    if (debouncedSearchQuery) {
-      params.set("q", debouncedSearchQuery);
-    }
-    if (sortBy && sortBy !== "apr_desc") {
-      params.set("sortBy", sortBy);
-    }
-    if (pageSize !== MARKETPLACE_PAGE_SIZE) {
-      params.set("pageSize", String(pageSize));
-    }
-
-    const queryString = params.toString();
+    const queryString = buildMarketplaceQuery({
+      filters: debouncedFilters,
+      q: debouncedSearchQuery,
+      sortBy,
+      pageSize,
+      defaultPageSize: MARKETPLACE_PAGE_SIZE,
+    });
     const targetUrl = queryString ? `/marketplace?${queryString}` : "/marketplace";
 
     router.replace(targetUrl, { scroll: false });
   }, [debouncedFilters, debouncedSearchQuery, sortBy, isUrlHydrated, router, pageSize]);
+
+  // Preserve live (un-debounced) filters + canonical URL across locale switches.
+  useEffect(() => {
+    const queryString = buildMarketplaceQuery({
+      filters,
+      q: searchQuery,
+      sortBy,
+      pageSize,
+      defaultPageSize: MARKETPLACE_PAGE_SIZE,
+    });
+    const search = queryString ? `?${queryString}` : "";
+    return registerLocaleSwitchStateProvider(() => ({ search }));
+  }, [filters, searchQuery, sortBy, pageSize]);
+
+  useEffect(() => {
+    return registerLocaleSwitchStateRestorer((snapshot) => {
+      const restored = parseMarketplaceUrlState(snapshot.search, MARKETPLACE_PAGE_SIZE);
+      setPageSize(restored.pageSize);
+      setFilters(restored.filters);
+      setSortBy(restored.sortBy);
+      setSearchQuery(restored.q);
+      setIsUrlHydrated(true);
+    });
+  }, [setFilters, setSortBy, setSearchQuery]);
 
   // Use all pages loaded by the infinite query, deduplicated by invoice ID (#560)
   const allInvoices = useMemo(() => {

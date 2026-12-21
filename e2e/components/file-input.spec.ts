@@ -332,3 +332,92 @@ test.describe("FileInput component — browser interactions", () => {
     await expect(page.getByText(/only pdf files are accepted/i)).toBeVisible();
   });
 });
+
+// ── Validation progress and cancel ───────────────────────────────────────────
+
+test.describe("FileInput component — validation progress and cancel", () => {
+  /**
+   * Slow down the 5-byte header read used by magic-byte validation so the
+   * progress + cancel UI stays observable long enough to interact with.
+   */
+  async function installSlowHeaderRead(page: Page, delayMs = 1500) {
+    await page.addInitScript((delay: number) => {
+      const original = Blob.prototype.arrayBuffer;
+      Blob.prototype.arrayBuffer = function patchedArrayBuffer(this: Blob) {
+        const result = original.call(this);
+        if (this.type === "application/pdf" && this.size <= 5) {
+          return new Promise<ArrayBuffer>((resolve, reject) => {
+            setTimeout(() => {
+              result.then(resolve, reject);
+            }, delay);
+          });
+        }
+        return result;
+      };
+    }, delayMs);
+  }
+
+  test("shows progress UI while validating and completes for a valid PDF", async ({
+    page,
+  }) => {
+    await installSlowHeaderRead(page, 600);
+    await gotoFixture(page);
+
+    await getFileInput(page).setInputFiles({
+      name: "slow-valid.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.7 slow validation"),
+    });
+
+    await expect(page.getByRole("progressbar")).toBeVisible();
+    await expect(page.getByText(/validating pdf/i)).toBeVisible();
+    await expect(
+      page.locator("#file-input-fixture").getByRole("button", { name: /cancel/i })
+    ).toBeVisible();
+
+    await expect(page.getByText("slow-valid.pdf")).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole("progressbar")).not.toBeVisible();
+  });
+
+  test("cancelling validation clears progress and leaves no file selected", async ({
+    page,
+  }) => {
+    await installSlowHeaderRead(page, 3000);
+    await gotoFixture(page);
+
+    await getFileInput(page).setInputFiles({
+      name: "slow-cancel.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.7 pending validation"),
+    });
+
+    const progressbar = page.getByRole("progressbar");
+    await expect(progressbar).toBeVisible();
+    await expect(progressbar).toHaveAttribute("aria-valuenow", /\d+/);
+
+    await page
+      .locator("#file-input-fixture")
+      .getByRole("button", { name: /cancel/i })
+      .click();
+
+    await expect(progressbar).not.toBeVisible();
+    await expect(page.getByText(/Drag & drop your invoice PDF here/i)).toBeVisible();
+    await expect(page.getByText("slow-cancel.pdf")).not.toBeVisible();
+    await expect(page.locator('[data-testid="selected-file-name"]')).toHaveCount(0);
+  });
+
+  test("shows localized empty-file error without entering validation state", async ({
+    page,
+  }) => {
+    await gotoFixture(page);
+
+    await getFileInput(page).setInputFiles({
+      name: "empty.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.alloc(0),
+    });
+
+    await expect(page.getByText(/file is empty/i)).toBeVisible();
+    await expect(page.getByRole("progressbar")).toHaveCount(0);
+  });
+});

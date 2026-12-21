@@ -3,10 +3,15 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Globe, Check, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
 import { locales, localeNames, type Locale } from "@/i18n/config";
 import { useLocale, useSetLocale } from "@/i18n/LocaleProvider";
+import {
+  captureLocaleSwitchSnapshot,
+  restoreLocaleSwitchSnapshot,
+  type LocaleSwitchSnapshot,
+} from "@/i18n/localeSwitchPreservation";
 
 export function LanguageSwitcher() {
   const t = useTranslations("language");
@@ -14,7 +19,9 @@ export function LanguageSwitcher() {
   const setLocale = useSetLocale();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
   const ref = useRef<HTMLDivElement>(null);
+  const pendingSnapshotRef = useRef<LocaleSwitchSnapshot | null>(null);
 
   // Close on outside click
   useEffect(() => {
@@ -38,15 +45,29 @@ export function LanguageSwitcher() {
     return () => document.removeEventListener("keydown", handler);
   }, [open]);
 
+  // Restore route, live filters and scroll once the refresh transition settles.
+  useEffect(() => {
+    if (isPending || !pendingSnapshotRef.current) return;
+    const snapshot = pendingSnapshotRef.current;
+    pendingSnapshotRef.current = null;
+    restoreLocaleSwitchSnapshot(snapshot);
+  }, [isPending, locale]);
+
   const handleSelect = (next: Locale) => {
     setOpen(false);
     // Re-selecting the active locale is a no-op — no cookie write, no refetch.
     if (next === locale) return;
+    // Snapshot before the refresh: debounced URL sync may still be catching up
+    // with live filter state, and the browser may drop scroll during refresh.
+    const snapshot = captureLocaleSwitchSnapshot();
+    pendingSnapshotRef.current = snapshot;
     // setLocale persists the kora-locale cookie; refreshing re-runs server
     // components so middleware-resolved `lang`/`dir` and the manifest pick up
     // the new locale without a full reload.
     setLocale(next);
-    router.refresh();
+    startTransition(() => {
+      router.refresh();
+    });
   };
 
   return (

@@ -334,3 +334,129 @@ test.describe("Accessibility audit — transaction history drawer", () => {
     await expect(dialog).toBeHidden();
   });
 });
+
+// ─── Status badge contrast (Issue #1202) ────────────────────────────────────
+//
+// RiskBadge and InvoiceStatusBadge used fixed -400/-500 Tailwind text colors
+// that failed WCAG AA on the opposite theme surface. Each badge now ships
+// theme-aware light/dark classes. This test measures rendered text contrast
+// against the actual composited badge background in both themes.
+
+test.describe("Accessibility audit — status badge contrast (light/dark)", () => {
+  type ContrastSample = {
+    text: string;
+    ratio: number;
+    color: string;
+    background: string;
+  };
+
+  async function collectBadgeContrast(page: Parameters<typeof injectAxe>[0]) {
+    return page.evaluate(() => {
+      type RGBA = { r: number; g: number; b: number; a: number };
+
+      const parseColor = (value: string): RGBA | null => {
+        const match = value.match(/rgba?\(([^)]+)\)/i);
+        if (!match) return null;
+        const parts = match[1].split(",").map((part) => Number(part.trim()));
+        if (parts.length < 3 || parts.some((n) => Number.isNaN(n))) return null;
+        return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
+      };
+
+      const blend = (fg: RGBA, bg: RGBA): RGBA => ({
+        r: fg.r * fg.a + bg.r * (1 - fg.a),
+        g: fg.g * fg.a + bg.g * (1 - fg.a),
+        b: fg.b * fg.a + bg.b * (1 - fg.a),
+        a: 1,
+      });
+
+      const luminance = ({ r, g, b }: RGBA) => {
+        const channel = (raw: number) => {
+          const c = raw / 255;
+          return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+      };
+
+      const contrast = (a: RGBA, b: RGBA) => {
+        const l1 = luminance(a);
+        const l2 = luminance(b);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+
+      const backgroundFor = (el: Element): RGBA => {
+        const layers: RGBA[] = [];
+        let current: Element | null = el;
+        while (current) {
+          const color = parseColor(getComputedStyle(current).backgroundColor);
+          if (color && color.a > 0) {
+            layers.push(color);
+            if (color.a >= 1) break;
+          }
+          current = current.parentElement;
+        }
+        const rootIsDark = document.documentElement.classList.contains("dark");
+        const fallback: RGBA = rootIsDark
+          ? { r: 10, g: 10, b: 10, a: 1 }
+          : { r: 255, g: 255, b: 255, a: 1 };
+        let bg = layers.length > 0 && layers[layers.length - 1].a >= 1
+          ? layers[layers.length - 1]
+          : fallback;
+        const start = layers.length > 0 && layers[layers.length - 1].a >= 1
+          ? layers.length - 2
+          : layers.length - 1;
+        for (let i = start; i >= 0; i--) {
+          bg = blend(layers[i], bg);
+        }
+        return bg;
+      };
+
+      const selectors = [
+        '[role="status"][aria-label^="Risk tier"]',
+        '[data-testid="invoice-status-badge"]',
+      ];
+      const nodes = selectors.flatMap((selector) =>
+        Array.from(document.querySelectorAll<HTMLElement>(selector))
+      );
+
+      return nodes
+        .filter((node) => {
+          const rect = node.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        })
+        .map((node) => {
+          const style = getComputedStyle(node);
+          const fg = parseColor(style.color);
+          const bg = backgroundFor(node);
+          const ratio = fg ? contrast(fg.a < 1 ? blend(fg, bg) : fg, bg) : 0;
+          return {
+            text: (node.textContent ?? "").trim(),
+            ratio: Number(ratio.toFixed(2)),
+            color: style.color,
+            background: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`,
+          };
+        });
+    });
+  }
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`badge text meets WCAG AA contrast in ${theme} theme`, async ({ page }) => {
+      await page.goto("/marketplace");
+      await page.waitForLoadState("networkidle");
+      await page.evaluate((mode) => {
+        const root = document.documentElement;
+        root.classList.remove("light", "dark");
+        root.classList.add(mode);
+      }, theme);
+      await page.waitForTimeout(100);
+
+      const samples = await collectBadgeContrast(page);
+      expect(samples.length, "expected rendered status/risk badges on marketplace").toBeGreaterThan(0);
+
+      const failures = samples.filter((sample) => sample.ratio < 4.5);
+      expect(
+        failures,
+        `Badges below WCAG AA 4.5:1 in ${theme} theme: ${JSON.stringify(failures, null, 2)}`
+      ).toEqual([]);
+    });
+  }
+});

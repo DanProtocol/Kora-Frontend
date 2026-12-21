@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -39,7 +39,8 @@ import {
   FINANCING_TERMS_STEP_FIELDS,
   type CreateInvoiceSchema,
 } from "@/lib/validations/invoice";
-import { isValidPdfMagicBytes } from "@/lib/pdfValidation";
+import { isValidPdfMagicBytes, PdfValidationAbortedError } from "@/lib/pdfValidation";
+import { PdfValidationProgress } from "@/components/invoice/PdfValidationProgress";
 import { createLocalizedErrorMap } from "@/lib/validations/locales";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { cn, isValidStellarAddress } from "@/lib/utils";
@@ -127,6 +128,16 @@ export default function CreateInvoicePage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStage, setUploadStage] = useState<"ipfs" | "chain" | "done">("ipfs");
   const [isUploading, setIsUploading] = useState(false);
+  const [isValidatingPdf, setIsValidatingPdf] = useState(false);
+  const [validationProgress, setValidationProgress] = useState(0);
+  const validationAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      validationAbortRef.current?.abort();
+      validationAbortRef.current = null;
+    };
+  }, []);
   const queryClient = useQueryClient();
   const [mintedInfo, setMintedInfo] = useState<{
     tokenId?: string;
@@ -386,6 +397,13 @@ export default function CreateInvoicePage() {
     maxSize: MAX_INVOICE_PDF_BYTES,
   });
 
+  const cancelPdfValidation = useCallback(() => {
+    validationAbortRef.current?.abort();
+    validationAbortRef.current = null;
+    setIsValidatingPdf(false);
+    setValidationProgress(0);
+  }, []);
+
   const nextStep = async () => {
     const fieldsPerStep: (keyof CreateInvoiceSchema)[][] = [
       [...INVOICE_DETAILS_STEP_FIELDS],
@@ -473,7 +491,41 @@ export default function CreateInvoicePage() {
       return;
     }
 
-    const isValidPdf = await isValidPdfMagicBytes(file);
+    const controller = new AbortController();
+    validationAbortRef.current?.abort();
+    validationAbortRef.current = controller;
+    setIsValidatingPdf(true);
+    setValidationProgress(0);
+
+    let isValidPdf = false;
+    try {
+      isValidPdf = await isValidPdfMagicBytes(file, {
+        signal: controller.signal,
+        onProgress: (percent) => {
+          if (!controller.signal.aborted) {
+            setValidationProgress(percent);
+          }
+        },
+      });
+    } catch (error) {
+      if (error instanceof PdfValidationAbortedError || controller.signal.aborted) {
+        if (validationAbortRef.current === controller) {
+          validationAbortRef.current = null;
+          setIsValidatingPdf(false);
+          setValidationProgress(0);
+        }
+        return;
+      }
+      isValidPdf = false;
+    }
+
+    if (validationAbortRef.current === controller) {
+      validationAbortRef.current = null;
+      setIsValidatingPdf(false);
+      setValidationProgress(0);
+    }
+    if (controller.signal.aborted) return;
+
     if (!isValidPdf) {
       setFileError(t("upload.errors.invalidMagicBytes"));
       return;
@@ -1245,6 +1297,13 @@ export default function CreateInvoicePage() {
                           : t("upload.progress.chainDescription")}
                       </p>
                     </div>
+                  ) : isValidatingPdf ? (
+                    <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-8">
+                      <PdfValidationProgress
+                        progress={validationProgress}
+                        onCancel={cancelPdfValidation}
+                      />
+                    </div>
                   ) : (
                     <FileInput
                       label={t("upload.document")}
@@ -1255,7 +1314,7 @@ export default function CreateInvoicePage() {
                       }}
                       aria-required="true"
                       error={fileError || undefined}
-                      disabled={isUploading || pinataStatus === "unhealthy"}
+                      disabled={isUploading || isValidatingPdf || pinataStatus === "unhealthy"}
                     />
                   )}
                 </div>
@@ -1344,7 +1403,7 @@ export default function CreateInvoicePage() {
           ) : (
             <Button
               type="submit"
-              disabled={!file || !isConnected || isUploading || pinataStatus === "unhealthy" || pinataChecking || txStatus === "signing" || txStatus === "submitting" || txStatus === "polling"}
+              disabled={!file || !isConnected || isUploading || isValidatingPdf || pinataStatus === "unhealthy" || pinataChecking || txStatus === "signing" || txStatus === "submitting" || txStatus === "polling"}
               onClick={!isConnected ? () => setWalletModalOpen(true) : undefined}
               title={pinataStatus === "unhealthy" ? "IPFS storage is temporarily unavailable" : undefined}
             >
