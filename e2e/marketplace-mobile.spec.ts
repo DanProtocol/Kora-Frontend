@@ -602,6 +602,7 @@ test.describe("Marketplace - Mobile Screenshots", () => {
       fullPage: false,
     });
     await expect(page.getByText(/No invoices match/i)).toBeVisible();
+    await expect(page.getByTestId("empty-state-illustration")).toBeVisible();
   });
 });
 

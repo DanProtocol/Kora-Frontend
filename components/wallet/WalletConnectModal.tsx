@@ -217,7 +217,9 @@ export function WalletConnectModal({
       <DialogContent
         className="max-w-sm"
         aria-busy={walletState === "connecting"}
-        onKeyDown={(e) => { if (e.key === "Escape" && walletState !== "connecting") setWalletModalOpen(false); }}
+        onEscapeKeyDown={(event) => {
+          if (walletState === "connecting") event.preventDefault();
+        }}
       >
         <DialogHeader>
           <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-kora-muted text-primary">

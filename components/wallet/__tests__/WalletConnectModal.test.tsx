@@ -6,7 +6,8 @@
  *  - Stable provider ordering and aria labels on provider actions
  *  - Unavailable-extension messaging (install links, health badges)
  *  - Connection error + retry UI, and rapid repeated connect clicks
- *  - Keyboard focus moving to the first provider on open
+ *  - Keyboard focus moving to the first provider, wrapping inside the dialog,
+ *    and Escape dismissal semantics
  *
  * No browser extension is required: the Stellar Wallets Kit, the lazy kit
  * loader, and useWallet are all mocked.
@@ -363,6 +364,37 @@ describe("WalletConnectModal", () => {
       const dialog = await getDialog();
 
       await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    });
+
+    it("wraps Tab from the close button to the first provider", async () => {
+      const user = userEvent.setup();
+      (window as ExtensionWindow).freighter = {};
+      (window as ExtensionWindow).xBullSDK = {};
+      (window as ExtensionWindow).lobstr = {};
+      renderModal();
+      const dialog = await getDialog();
+
+      const first = within(dialog).getByRole("button", { name: "Connect Freighter" });
+      const close = within(dialog).getByRole("button", { name: "Close" });
+      close.focus();
+
+      await user.tab();
+
+      expect(first).toHaveFocus();
+    });
+
+    it("does not close on Escape while a connection is pending", async () => {
+      const user = userEvent.setup();
+      (window as ExtensionWindow).freighter = {};
+      connectWallet.mockImplementation(() => new Promise(() => {}));
+      renderModal();
+      const dialog = await getDialog();
+
+      await user.click(within(dialog).getByRole("button", { name: "Connect Freighter" }));
+      await user.keyboard("{Escape}");
+
+      expect(dialog).toBeInTheDocument();
+      expect(useUIStore.getState().walletModalOpen).toBe(true);
     });
   });
 });

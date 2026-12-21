@@ -2,7 +2,15 @@
 
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { useTranslations } from "next-intl";
+import {
+  BarChart3,
+  FileText,
+  RefreshCw,
+  SearchX,
+  Store,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
 
 export type EmptyStateVariant =
   | "no-invoices"
@@ -39,62 +47,66 @@ type Props = {
 
 const VARIANT_CONFIG: Record<
   EmptyStateVariant,
-  { icon: string; heading: string; subtext: string }
+  { icon: LucideIcon; heading: string; subtext: string }
 > = {
   "no-invoices": {
-    icon: "📄",
+    icon: FileText,
     heading: "No invoices yet",
     subtext: "Create your first invoice to start raising liquidity on-chain.",
   },
   "no-positions": {
-    icon: "📊",
+    icon: BarChart3,
     heading: "No positions yet",
     subtext: "Fund invoices on the marketplace to build your investment portfolio.",
   },
   "no-transactions": {
-    icon: "🔄",
+    icon: RefreshCw,
     heading: "No transactions yet",
     subtext: "Your on-chain transaction history will appear here.",
   },
   "no-results": {
-    icon: "🔍",
+    icon: SearchX,
     heading: "No results found",
     subtext: "We couldn't find anything matching your current filters. Try resetting.",
   },
   // Legacy variants kept for backward compat
   marketplace: {
-    icon: "🏪",
+    icon: Store,
     heading: "No invoices match your filters",
     subtext: "Try adjusting your filters to explore more opportunities.",
   },
   sme: {
-    icon: "📄",
+    icon: FileText,
     heading: "No invoices yet",
     subtext: "Create your first invoice to start raising liquidity.",
   },
   investor: {
-    icon: "📊",
+    icon: BarChart3,
     heading: "No positions yet",
     subtext: "Fund invoices on the marketplace to build your portfolio.",
   },
   transactions: {
-    icon: "🔄",
+    icon: RefreshCw,
     heading: "No transactions yet",
     subtext: "Your transaction history will appear here.",
   },
   analytics: {
-    icon: "📈",
+    icon: TrendingUp,
     heading: "No data yet",
     subtext: "Analytics will populate once you have activity.",
   },
 };
 
 function Illustration({ variant }: { variant: EmptyStateVariant }) {
-  const { icon } = VARIANT_CONFIG[variant];
+  const { icon: Icon } = VARIANT_CONFIG[variant];
   return (
-    <span className="text-6xl" role="img" aria-hidden="true">
-      {icon}
-    </span>
+    <div
+      className="flex h-24 w-24 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-primary/20"
+      data-testid="empty-state-illustration"
+      aria-hidden="true"
+    >
+      <Icon className="h-10 w-10" strokeWidth={1.75} />
+    </div>
   );
 }
 

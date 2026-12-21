@@ -24,6 +24,15 @@ describe("EmptyState", () => {
     expect(screen.getByText("No results found")).toBeInTheDocument();
   });
 
+  it("renders a token-colored icon illustration instead of emoji", () => {
+    render(<EmptyState variant="marketplace" title="" />);
+
+    const illustration = screen.getByTestId("empty-state-illustration");
+    expect(illustration).toHaveClass("bg-primary/10", "text-primary");
+    expect(illustration.querySelector("svg")).toBeInTheDocument();
+    expect(illustration).not.toHaveTextContent(/[\u{1F300}-\u{1FAFF}]/u);
+  });
+
   it("uses custom title when provided", () => {
     render(<EmptyState variant="no-invoices" title="My custom heading" />);
     expect(screen.getByText("My custom heading")).toBeInTheDocument();
