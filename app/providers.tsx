@@ -7,8 +7,6 @@ import {
   persistQueryClientSubscribe,
 } from "@tanstack/query-persist-client-core";
 import { Toaster } from "sonner";
-import { useState, useEffect } from "react";
-import { initVitals } from "@/lib/vitals";
 import { useWatchlistAlerts } from "@/hooks/useWatchlistAlerts";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
@@ -148,8 +146,6 @@ export function Providers({
       })
   );
 
-  useEffect(() => {
-    initVitals();
   /**
    * isPersistenceReady (#1017)
    *
