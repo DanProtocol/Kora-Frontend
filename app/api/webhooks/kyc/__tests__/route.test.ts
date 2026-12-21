@@ -156,12 +156,60 @@ describe("POST /api/webhooks/kyc — rejected and pending", () => {
     expect(getKycStatus(WALLET)?.status).toBe("verified");
   });
 
-  it("accepts an unrecognised Synaps state as 'none' rather than rejecting it", async () => {
-    // Synaps adds states over time; a new one must not start 400-ing the endpoint.
+  it("accepts an unrecognised Synaps state without writing anything", async () => {
+    // Synaps adds states over time; a new one must not start 400-ing the
+    // endpoint, and must not create a record either.
     const res = await POST(post(event({ status: "SOME_FUTURE_STATE" })));
 
     expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({
+      success: true,
+      data: { kycStatus: null, applied: false },
+    });
+    expect(getKycStatus(WALLET)).toBeNull();
+  });
+
+  it("does not let an unrecognised state downgrade a verified wallet", async () => {
+    await POST(post(event({ status: "APPROVED" })));
+    const before = getKycStatus(WALLET);
+
+    const res = await POST(post(event({ status: "SOME_FUTURE_STATE" })));
+
+    expect(res.status).toBe(200);
+    expect(getKycStatus(WALLET)).toEqual(before);
+    expect(getKycStatus(WALLET)?.status).toBe("verified");
+  });
+
+  it("treats a mixed-case unrecognised state the same way", async () => {
+    await POST(post(event({ status: "REJECTED" })));
+
+    const res = await POST(post(event({ status: "  Under_Review " })));
+
+    await expect(res.json()).resolves.toMatchObject({ data: { applied: false } });
+    expect(getKycStatus(WALLET)?.status).toBe("rejected");
+  });
+
+  it("still clears a verified wallet to none on an explicit RESET", async () => {
+    await POST(post(event({ status: "APPROVED" })));
+
+    const res = await POST(post(event({ status: "RESET" })));
+
+    expect(res.status).toBe(200);
     expect(getKycStatus(WALLET)?.status).toBe("none");
+  });
+
+  it("logs the unmapped state name but not the wallet", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await POST(post(event({ status: "SOME_FUTURE_STATE" })));
+
+    const written = [...warn.mock.calls, ...log.mock.calls]
+      .flat()
+      .map((arg) => (typeof arg === "string" ? arg : JSON.stringify(arg)))
+      .join("\n");
+    expect(written).toContain("SOME_FUTURE_STATE");
+    expect(written).not.toContain(WALLET);
   });
 
   it("accepts an event with no resolvable wallet without persisting anything", async () => {

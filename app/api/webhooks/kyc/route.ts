@@ -87,6 +87,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const { event, sessionId, walletAddress, synapsStatus, kycStatus } = parsed.value;
 
+  // An unmapped Synaps state is accepted (so Synaps does not retry it) but
+  // never written: guessing a status for it could downgrade a verified wallet.
+  // The state name is logged so ops can extend SYNAPS_STATUS_MAP; it is a
+  // provider enum value, not identity data.
+  if (kycStatus === null) {
+    logger.warn("Synaps webhook status not mapped; ignoring", {
+      requestId,
+      route: ROUTE,
+      event,
+      synapsStatus,
+    });
+    return NextResponse.json({
+      success: true,
+      message: "Event accepted but status is not recognised",
+      data: { event, kycStatus: null, applied: false },
+    });
+  }
+
   // A session with no resolvable wallet is accepted (Synaps must not retry a
   // payload we will never accept) but there is nothing local to update.
   if (!walletAddress) {

@@ -19,8 +19,11 @@ export const SYNAPS_SIGNATURE_HEADER = "x-synaps-signature";
 
 /**
  * Synaps session states we act on. Unknown states are still accepted — Synaps
- * adds them over time — and map to `none` rather than 400, so a new state never
- * makes the endpoint start rejecting legitimate callbacks.
+ * adds them over time, and a new state must never make the endpoint start
+ * rejecting legitimate callbacks — but they map to nothing: the route answers
+ * 200 with `applied: false` and leaves the stored record alone. `RESET` is the
+ * only explicit path back to `none`, so a state added on the provider side can
+ * never silently revoke an investor's verification.
  */
 const SYNAPS_STATUS_MAP: Record<string, KycStatus> = {
   APPROVED: "verified",
@@ -67,16 +70,24 @@ export interface ParsedKycEvent {
   walletAddress: string | null;
   /** Raw Synaps status, upper-cased. */
   synapsStatus: string;
-  kycStatus: KycStatus;
+  /** Mapped local status, or null when `synapsStatus` is not in the map. */
+  kycStatus: KycStatus | null;
 }
 
 export type ParseResult =
   | { ok: true; value: ParsedKycEvent }
   | { ok: false; error: string };
 
-/** Map a Synaps session state onto the local KYC status. */
-export function mapSynapsStatus(status: string): KycStatus {
-  return SYNAPS_STATUS_MAP[String(status).trim().toUpperCase()] ?? "none";
+/**
+ * Map a Synaps session state onto the local KYC status. Returns null for a
+ * state not in {@link SYNAPS_STATUS_MAP}; callers must not write anything for
+ * it (see the map's doc comment).
+ */
+export function mapSynapsStatus(status: string): KycStatus | null {
+  const key = String(status).trim().toUpperCase();
+  return Object.prototype.hasOwnProperty.call(SYNAPS_STATUS_MAP, key)
+    ? SYNAPS_STATUS_MAP[key]
+    : null;
 }
 
 export function isStellarAddress(value: unknown): value is string {

@@ -54,10 +54,19 @@ describe("mapSynapsStatus", () => {
     expect(mapSynapsStatus("rEjEcTeD")).toBe("rejected");
   });
 
-  it("falls back to none for an unknown state", () => {
-    // Synaps adds states over time; an unknown one must degrade, not throw.
-    expect(mapSynapsStatus("SOMETHING_NEW")).toBe("none");
-    expect(mapSynapsStatus("")).toBe("none");
+  it("returns null for an unknown state instead of guessing one", () => {
+    // Synaps adds states over time; an unknown one must not throw, and must
+    // not map to `none`, which would revoke a verified wallet.
+    expect(mapSynapsStatus("SOMETHING_NEW")).toBeNull();
+    expect(mapSynapsStatus("something_new")).toBeNull();
+    expect(mapSynapsStatus("  Something_New ")).toBeNull();
+    expect(mapSynapsStatus("")).toBeNull();
+  });
+
+  it("does not treat inherited object keys as known states", () => {
+    expect(mapSynapsStatus("constructor")).toBeNull();
+    expect(mapSynapsStatus("__proto__")).toBeNull();
+    expect(mapSynapsStatus("toString")).toBeNull();
   });
 });
 
@@ -110,6 +119,15 @@ describe("parseSynapsWebhook", () => {
   it("resolves no wallet when the alias is absent", () => {
     const result = parseSynapsWebhook(valid({ alias: undefined }));
     expect(result.ok && result.value.walletAddress).toBeNull();
+  });
+
+  it("accepts an unknown status but leaves it unmapped", () => {
+    const result = parseSynapsWebhook(valid({ status: "on_hold" }));
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.value).toMatchObject({
+      synapsStatus: "ON_HOLD",
+      kycStatus: null,
+    });
   });
 
   it("ignores unknown extra fields rather than rejecting the payload", () => {
