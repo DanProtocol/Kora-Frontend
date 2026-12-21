@@ -32,6 +32,18 @@ const rateLimitMap = new Map<string, number[]>();
 const IP_RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
 const IP_RATE_LIMIT_MAX = 10;
 const ipRateLimitMap = new Map<string, number[]>();
+const MAX_RATE_LIMIT_KEYS = 10_000;
+
+function pruneExpiredTimestamps(map: Map<string, number[]>, windowMs: number, now: number): void {
+  for (const [key, timestamps] of map) {
+    const recent = timestamps.filter((timestamp) => timestamp > now - windowMs);
+    if (recent.length === 0) {
+      map.delete(key);
+    } else if (recent.length !== timestamps.length) {
+      map.set(key, recent);
+    }
+  }
+}
 
 // In-memory pin ownership: CID -> wallet that pinned it through this route.
 // DELETE only unpins CIDs recorded here for the caller's wallet. Same
@@ -56,26 +68,35 @@ function resetIpRateLimit() {
   ipRateLimitMap.clear();
 }
 
-if (typeof global !== "undefined") {
-  (global as any).__resetIpRateLimit = resetIpRateLimit;
+function makeRateLimitRoom(map: Map<string, number[]>, key: string): void {
+  if (map.has(key) || map.size < MAX_RATE_LIMIT_KEYS) return;
+
+  let oldestKey: string | undefined;
+  let oldestActivity = Number.POSITIVE_INFINITY;
+  for (const [candidate, timestamps] of map) {
+    const lastActivity = timestamps[timestamps.length - 1] ?? 0;
+    if (lastActivity < oldestActivity) {
+      oldestKey = candidate;
+      oldestActivity = lastActivity;
+    }
+  }
+  if (oldestKey !== undefined) map.delete(oldestKey);
 }
 
 function checkIpRateLimit(ip: string): { allowed: boolean; retryAfter?: number } {
   const now = Date.now();
+  pruneExpiredTimestamps(ipRateLimitMap, IP_RATE_LIMIT_WINDOW, now);
   const timestamps = ipRateLimitMap.get(ip) || [];
-  
-  // Filter out expired timestamps
-  const recent = timestamps.filter((t) => t > now - IP_RATE_LIMIT_WINDOW);
-  
-  if (recent.length >= IP_RATE_LIMIT_MAX) {
-    const oldestTimestamp = recent[0];
+  if (timestamps.length >= IP_RATE_LIMIT_MAX) {
+    const oldestTimestamp = timestamps[0];
     const timeRemainingMs = oldestTimestamp + IP_RATE_LIMIT_WINDOW - now;
     const retryAfter = Math.max(1, Math.ceil(timeRemainingMs / 1000));
     return { allowed: false, retryAfter };
   }
-  
-  recent.push(now);
-  ipRateLimitMap.set(ip, recent);
+
+  makeRateLimitRoom(ipRateLimitMap, ip);
+  timestamps.push(now);
+  ipRateLimitMap.set(ip, timestamps);
   return { allowed: true };
 }
 
@@ -189,11 +210,12 @@ function checkJsonMetadata(raw: unknown): MetadataCheck {
 
 function checkRateLimit(wallet: string) {
   const now = Date.now();
-  const arr = rateLimitMap.get(wallet) || [];
-  const recent = arr.filter((t) => t > now - RATE_LIMIT_WINDOW);
-  if (recent.length >= RATE_LIMIT_MAX) return false;
-  recent.push(now);
-  rateLimitMap.set(wallet, recent);
+  pruneExpiredTimestamps(rateLimitMap, RATE_LIMIT_WINDOW, now);
+  const timestamps = rateLimitMap.get(wallet) || [];
+  if (timestamps.length >= RATE_LIMIT_MAX) return false;
+  makeRateLimitRoom(rateLimitMap, wallet);
+  timestamps.push(now);
+  rateLimitMap.set(wallet, timestamps);
   return true;
 }
 
@@ -335,6 +357,17 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     logger.error("[pinata-proxy] error", { requestId, route: "/api/upload", error: err });
     return NextResponse.json({ error: "Server error", code: "server_error", requestId }, { status: 500 });
+  }
+}
+
+export namespace POST {
+  export function __resetUploadRateLimits(): void {
+    rateLimitMap.clear();
+    ipRateLimitMap.clear();
+  }
+
+  export function __getUploadRateLimitStoreSizes(): { ip: number; wallet: number } {
+    return { ip: ipRateLimitMap.size, wallet: rateLimitMap.size };
   }
 }
 

@@ -22,6 +22,9 @@ function makeRequest(body: unknown, headers: Record<string, string> = {}) {
 }
 
 beforeEach(() => {
+  POST.__resetFeedbackRateLimit();
+  delete process.env.GITHUB_FEEDBACK_TOKEN;
+  delete process.env.GITHUB_FEEDBACK_REPO;
   vi.mocked(verifyCsrf).mockReturnValue(null);
   ghFetch.mockReset();
   globalThis.fetch = ghFetch as any;
@@ -73,7 +76,7 @@ describe("POST /api/feedback (Issue #926)", () => {
         type: "feature",
         title: "Add feature",
         description: "Please add",
-        screenshot: "data:image/png;base64,abc",
+        screenshot: "data:image/png;base64,iVBORw0KGgo=",
         context: {
           url: "/invoice/1",
           walletAddress: "0xalice",
@@ -106,6 +109,49 @@ describe("POST /api/feedback (Issue #926)", () => {
     );
     expect(res.status).toBe(400);
     expect((await res.json()).error).toContain("PNG, JPEG or WEBP");
+  });
+
+  it("rejects screenshot bytes that do not match the declared MIME type", async () => {
+    const res = await POST(
+      makeRequest({
+        type: "bug",
+        title: "t",
+        description: "d",
+        screenshot: "data:image/png;base64,/9j/AA==",
+      }) as any,
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("does not match");
+    expect(ghFetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed screenshot base64 with a typed 400 response", async () => {
+    const res = await POST(
+      makeRequest({
+        type: "bug",
+        title: "t",
+        description: "d",
+        screenshot: "data:image/png;base64,not base64!",
+      }) as any,
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Screenshot contains invalid base64 data");
+  });
+
+  it.each([
+    ["PNG", "image/png", "iVBORw0KGgo="],
+    ["JPEG", "image/jpeg", "/9j/AA=="],
+    ["WEBP", "image/webp", "UklGRgAAAABXRUJQ"],
+  ])("accepts matching %s magic bytes", async (_label, mime, data) => {
+    const res = await POST(
+      makeRequest({
+        type: "bug",
+        title: "t",
+        description: "d",
+        screenshot: `data:${mime};base64,${data}`,
+      }) as any,
+    );
+    expect(res.status).toBe(200);
   });
 
   it("rejects an oversized screenshot", async () => {

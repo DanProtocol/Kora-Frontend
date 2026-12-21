@@ -612,9 +612,15 @@ The table below documents all process-local in-memory state stores currently imp
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Upload IP Limiter** | `app/api/upload/route.ts` | Client IP (`x-forwarded-for` or `127.0.0.1`) | 1 minute (`60,000` ms) | 10 requests / min | `Map<string, number[]>` (sliding log) | HTTP `429 Too Many Requests` with `Retry-After: <sec>` header |
 | **Upload Wallet Limiter** | `app/api/upload/route.ts` | Wallet Address (`walletAddress`, G...) | 1 hour (`3,600,000` ms) | 10 uploads / hr | `Map<string, number[]>` (sliding log) | HTTP `429 Too Many Requests` (`Rate limit exceeded`) |
+| **CSP Report Limiter** | `app/api/csp-report/route.ts` | Client IP | 5 minutes | 10 reports | `Map<string, { count, resetAt }>` | HTTP `429 Too Many Requests` |
 | **Upload Pin Ownership** | `app/api/upload/route.ts` | CID returned by Pinata | Process lifetime | 10,000 CIDs (oldest evicted first) | `Map<string, string>` (CID $\to$ pinning wallet) | `DELETE /api/upload` returns `403` (`code: "not_owner"`) unless the token's wallet pinned the CID on this instance. Unknown CIDs (restart, other instance, evicted) fail closed. |
 | **Verified Sessions** | `lib/verifiedSessions.ts` | Wallet Address (`walletAddress`, G...) | Session lifetime (`expiresAt` ms) | 1 active session per wallet | `Map<string, number>` (address $\to$ exp) | Rejects upload authorization (`401 Unauthorized`) |
 | **KYC Status Registry** | `lib/kycSessions.ts` | Wallet Address (`walletAddress`, G...) | Process lifetime / until updated | Latest KYC record | `Map<string, KycRecord>` | Returns `null` if unverified |
+
+The upload IP and wallet limiter maps each sweep expired timestamps at lookup and
+are capped at 10,000 keys; when full, the least-recently-active key is evicted.
+`POST /api/csp-report` reads at most 8 KiB regardless of `Content-Length` and
+logs a truncated SHA-256 client-IP hash instead of the raw address.
 
 ---
 

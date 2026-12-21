@@ -1,5 +1,6 @@
 import { resolveClientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
+import { Buffer } from "node:buffer";
 import { logger } from "@/lib/logger";
 import { verifyCsrf } from "@/lib/csrf";
 import { sanitizeInput } from "@/lib/security";
@@ -228,19 +229,54 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const MAX_SCREENSHOT_BYTES = 2 * 1024 * 1024; // 2 MiB
     const ALLOWED_SCREENSHOT_MIME = ["image/png", "image/jpeg", "image/webp"];
     if (body.screenshot) {
-      const mimeMatch = body.screenshot.match(/^data:([^/]+\/[^;]+);/);
-      const mime = mimeMatch?.[1];
+      const dataUrlMatch = body.screenshot.match(/^data:([^;,]+);base64,([\s\S]*)$/);
+      const mime = dataUrlMatch?.[1];
       if (!mime || !ALLOWED_SCREENSHOT_MIME.includes(mime)) {
         return NextResponse.json(
           { error: "Screenshot must be a PNG, JPEG or WEBP image", requestId },
           { status: 400 }
         );
       }
-      const base64 = body.screenshot.split(",")[1] ?? "";
-      const approxBytes = Math.floor((base64.length * 3) / 4);
-      if (approxBytes > MAX_SCREENSHOT_BYTES) {
+      const base64 = dataUrlMatch[2];
+      if (base64.length > Math.ceil(MAX_SCREENSHOT_BYTES / 3) * 4) {
         return NextResponse.json(
           { error: "Screenshot exceeds the 2 MiB size limit", requestId },
+          { status: 400 }
+        );
+      }
+      const isBase64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64);
+      if (!isBase64) {
+        return NextResponse.json(
+          { error: "Screenshot contains invalid base64 data", requestId },
+          { status: 400 }
+        );
+      }
+
+      const imageBytes = Buffer.from(base64, "base64");
+      if (imageBytes.toString("base64") !== base64) {
+        return NextResponse.json(
+          { error: "Screenshot contains invalid base64 data", requestId },
+          { status: 400 }
+        );
+      }
+      if (imageBytes.length > MAX_SCREENSHOT_BYTES) {
+        return NextResponse.json(
+          { error: "Screenshot exceeds the 2 MiB size limit", requestId },
+          { status: 400 }
+        );
+      }
+
+      const hasMatchingMagicBytes =
+        (mime === "image/png" &&
+          imageBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) ||
+        (mime === "image/jpeg" &&
+          imageBytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) ||
+        (mime === "image/webp" &&
+          imageBytes.toString("ascii", 0, 4) === "RIFF" &&
+          imageBytes.toString("ascii", 8, 12) === "WEBP");
+      if (!hasMatchingMagicBytes) {
+        return NextResponse.json(
+          { error: "Screenshot data does not match its declared image type", requestId },
           { status: 400 }
         );
       }
@@ -328,7 +364,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 }
 
-/** Test-only helper to reset the in-memory rate limiter between cases. */
-export function __resetFeedbackRateLimit(): void {
-  rateLimitStore.clear();
+export namespace POST {
+  export function __resetFeedbackRateLimit(): void {
+    rateLimitStore.clear();
+  }
 }

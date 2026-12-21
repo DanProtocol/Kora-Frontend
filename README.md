@@ -714,6 +714,9 @@ seconds. The client reads it and counts down; if the header is missing or
 unparseable, the client falls back to a safe default (60s) and still shows the
 localized message. Offline / network errors are treated separately from 429s.
 
+Optional screenshots are limited to 2 MiB and accepted only when their decoded
+PNG, JPEG, or WEBP magic bytes match the data URL's declared MIME type.
+
 ## Testnet nightly — console error assertion
 
 `e2e/testnet-nightly.spec.ts` runs the critical paths (marketplace browse,

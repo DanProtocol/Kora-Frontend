@@ -131,6 +131,7 @@ Content Security Policy (CSP) violations are automatically reported to `/api/csp
 - `violated-directive` (e.g., `script-src`, `img-src`)
 - `blocked-uri` (the resource that was blocked)
 - `source-file`, `line-number`, `column-number` (when available)
+- A truncated SHA-256 hash of the client IP; the raw client IP is not logged.
 
 ### Monitoring Expectations
 
@@ -138,8 +139,9 @@ Content Security Policy (CSP) violations are automatically reported to `/api/csp
 
 1. **Monitor CSP report logs** — violations indicate nonce regressions, third-party script breakages, or potential XSS attempts.
 2. **Rate limit enforcement** — the endpoint limits reports to 10 per IP per 5 minutes to prevent abuse.
-3. **PII sanitization** — all `document-uri` fields are stripped of query parameters and fragments before logging. Script samples are truncated to 100 characters.
-4. **Do not execute reported scripts** — the endpoint never evaluates `script-sample` or `blocked-uri` content to prevent reflected XSS through the reporting mechanism itself.
+3. **PII sanitization** — all `document-uri` fields are stripped of query parameters and fragments before logging. Script samples are truncated to 100 characters, and client IPs are hashed and truncated.
+4. **Bounded payloads** — the endpoint reads no more than 8 KiB, even when `Content-Length` is absent or inaccurate.
+5. **Do not execute reported scripts** — the endpoint never evaluates `script-sample` or `blocked-uri` content to prevent reflected XSS through the reporting mechanism itself.
 
 ### Report Formats Supported
 
@@ -154,7 +156,7 @@ For production-grade alerting, integrate the CSP report endpoint with:
 - **Datadog / CloudWatch Logs** — centralize violation logs for dashboard visualization.
 - **PagerDuty** — trigger alerts when violation rate exceeds thresholds.
 
-The endpoint currently logs to `console.warn`; replace with `lib/logger` or your logging service in production.
+The endpoint reports sanitized violations through `lib/logger` at warning level.
 
 
 ## CSP Nonce — Per-Request Inline Script Allow-listing (#1022)

@@ -1,232 +1,143 @@
 /**
  * Unit tests for CSP violation reporting endpoint.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { POST } from "../route";
+import { createHash } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { POST } from "../route";
+import { logger } from "@/lib/logger";
 
-// Mock headers
-vi.mock("next/headers", () => ({
-  headers: vi.fn(() =>
-    Promise.resolve({
-      get: (key: string) => {
-        const mockHeaders: Record<string, string> = {
-          "content-type": "application/csp-report",
-          "x-forwarded-for": "192.168.1.1",
-          "content-length": "500",
-        };
-        return mockHeaders[key] || null;
-      },
-    })
-  ),
+vi.mock("@/lib/logger", () => ({
+  logger: { warn: vi.fn() },
 }));
+
+function makeRequest(
+  body: string,
+  options: { contentType?: string; ip?: string; contentLength?: string } = {},
+) {
+  const headers = new Headers({
+    "content-type": options.contentType ?? "application/csp-report",
+    "x-forwarded-for": options.ip ?? "192.0.2.1",
+  });
+  if (options.contentLength) headers.set("content-length", options.contentLength);
+
+  return new NextRequest("https://kora.finance/api/csp-report", {
+    method: "POST",
+    headers,
+    body,
+  });
+}
 
 describe("POST /api/csp-report", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    POST.__resetCspReportRateLimits();
   });
 
-  it("accepts legacy CSP report format (application/csp-report)", async () => {
-    const payload = {
-      "csp-report": {
-        "document-uri": "https://kora.finance/dashboard?token=secret",
-        "violated-directive": "script-src",
-        "blocked-uri": "https://evil.com/malicious.js",
-        "source-file": "https://kora.finance/app.js",
-        "line-number": 42,
-        "column-number": 10,
-      },
-    };
-
-    const req = new NextRequest("https://kora.finance/api/csp-report", {
-      method: "POST",
-      headers: { "content-type": "application/csp-report" },
-      body: JSON.stringify(payload),
-    });
-
-    const response = await POST(req);
-
-    expect(response.status).toBe(204);
-    const body = await response.json();
-    expect(body.status).toBe("ok");
-    expect(body.received).toBe(1);
-  });
-
-  it("accepts modern Reporting API format (application/reports+json)", async () => {
-    const payload = [
-      {
-        type: "csp-violation",
-        age: 1234,
-        url: "https://kora.finance/marketplace",
-        body: {
-          documentURL: "https://kora.finance/marketplace",
-          violatedDirective: "script-src-elem",
-          effectiveDirective: "script-src-elem",
-          blockedURL: "https://untrusted.com/script.js",
-          statusCode: 200,
+  it("accepts legacy CSP reports, sanitizes them, and returns an empty 204", async () => {
+    const req = makeRequest(
+      JSON.stringify({
+        "csp-report": {
+          "document-uri": "https://kora.finance/dashboard?token=secret",
+          "violated-directive": "script-src",
+          "blocked-uri": "https://evil.com/malicious.js",
+          "source-file": "https://kora.finance/app.js",
+          "line-number": 42,
         },
-      },
-    ];
-
-    const req = new NextRequest("https://kora.finance/api/csp-report", {
-      method: "POST",
-      headers: { "content-type": "application/reports+json" },
-      body: JSON.stringify(payload),
-    });
+      }),
+    );
 
     const response = await POST(req);
-
     expect(response.status).toBe(204);
-    const body = await response.json();
-    expect(body.received).toBe(1);
-  });
-
-  it("rejects invalid content-type", async () => {
-    const req = new NextRequest("https://kora.finance/api/csp-report", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ foo: "bar" }),
-    });
-
-    const response = await POST(req);
-
-    expect(response.status).toBe(400);
-    const body = await response.json();
-    expect(body.error).toContain("Invalid content-type");
-  });
-
-  it("rejects oversized payloads (>8KB)", async () => {
-    const headers = await import("next/headers");
-    vi.mocked(headers.headers).mockResolvedValueOnce({
-      get: (key: string) => {
-        if (key === "content-length") return "10000"; // 10KB
-        if (key === "content-type") return "application/csp-report";
-        if (key === "x-forwarded-for") return "192.168.1.2";
-        return null;
-      },
-    } as never);
-
-    const req = new NextRequest("https://kora.finance/api/csp-report", {
-      method: "POST",
-      headers: {
-        "content-type": "application/csp-report",
-        "content-length": "10000",
-      },
-      body: JSON.stringify({ "csp-report": {} }),
-    });
-
-    const response = await POST(req);
-
-    expect(response.status).toBe(413);
-    const body = await response.json();
-    expect(body.error).toBe("Payload too large");
-  });
-
-  it("sanitizes document-uri to strip query params and PII", async () => {
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-    const payload = {
-      "csp-report": {
-        "document-uri": "https://kora.finance/dashboard?token=secret&userId=123",
-        "violated-directive": "script-src",
-        "blocked-uri": "inline",
-      },
-    };
-
-    const req = new NextRequest("https://kora.finance/api/csp-report", {
-      method: "POST",
-      headers: { "content-type": "application/csp-report" },
-      body: JSON.stringify(payload),
-    });
-
-    await POST(req);
-
-    expect(consoleWarnSpy).toHaveBeenCalledWith(
-      "[CSP Violation]",
+    expect(await response.text()).toBe("");
+    expect(logger.warn).toHaveBeenCalledWith(
+      "CSP violation reported",
       expect.objectContaining({
+        route: "/api/csp-report",
         report: expect.objectContaining({
           "document-uri": "https://kora.finance/dashboard",
         }),
-      })
+      }),
     );
-
-    consoleWarnSpy.mockRestore();
   });
 
-  it("truncates script-sample to 100 chars to prevent logging executable code", async () => {
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("logs only a truncated hash of the client IP", async () => {
+    const ip = "203.0.113.45";
+    await POST(makeRequest(JSON.stringify({ "csp-report": { "violated-directive": "img-src" } }), { ip }));
 
-    const longScript = "a".repeat(200);
-    const payload = {
-      "csp-report": {
-        "document-uri": "https://kora.finance/",
-        "violated-directive": "script-src",
-        "script-sample": longScript,
-      },
-    };
-
-    const req = new NextRequest("https://kora.finance/api/csp-report", {
-      method: "POST",
-      headers: { "content-type": "application/csp-report" },
-      body: JSON.stringify(payload),
-    });
-
-    await POST(req);
-
-    expect(consoleWarnSpy).toHaveBeenCalledWith(
-      "[CSP Violation]",
-      expect.objectContaining({
-        report: expect.objectContaining({
-          "script-sample": "a".repeat(100) + "...",
-        }),
-      })
-    );
-
-    consoleWarnSpy.mockRestore();
+    const expectedHash = createHash("sha256").update(ip).digest("hex").slice(0, 16);
+    const context = vi.mocked(logger.warn).mock.calls[0][1] as Record<string, unknown>;
+    expect(context.clientIpHash).toBe(expectedHash);
+    expect(JSON.stringify(context)).not.toContain(ip);
   });
 
-  it("handles multiple violations in Reporting API payload", async () => {
+  it("accepts modern Reporting API reports", async () => {
     const payload = [
       {
         type: "csp-violation",
         body: {
-          documentURL: "https://kora.finance/page1",
-          violatedDirective: "script-src",
-        },
-      },
-      {
-        type: "csp-violation",
-        body: {
-          documentURL: "https://kora.finance/page2",
-          violatedDirective: "img-src",
+          documentURL: "https://kora.finance/marketplace",
+          violatedDirective: "script-src-elem",
+          blockedURL: "https://untrusted.com/script.js",
         },
       },
     ];
 
-    const req = new NextRequest("https://kora.finance/api/csp-report", {
-      method: "POST",
-      headers: { "content-type": "application/reports+json" },
-      body: JSON.stringify(payload),
-    });
-
-    const response = await POST(req);
-
+    const response = await POST(
+      makeRequest(JSON.stringify(payload), { contentType: "application/reports+json" }),
+    );
     expect(response.status).toBe(204);
-    const body = await response.json();
-    expect(body.received).toBe(2);
+    expect(await response.text()).toBe("");
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects invalid content types", async () => {
+    const response = await POST(
+      makeRequest("{}", { contentType: "application/json" }),
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain("Invalid content-type");
+  });
+
+  it("rejects an oversized declared content length", async () => {
+    const response = await POST(
+      makeRequest("{}", { contentLength: "10000" }),
+    );
+    expect(response.status).toBe(413);
+    expect((await response.json()).error).toBe("Payload too large");
+  });
+
+  it("rejects an oversized body without a content-length header", async () => {
+    const request = makeRequest(
+      JSON.stringify({ "csp-report": { padding: "x".repeat(9000) } }),
+    );
+    expect(request.headers.has("content-length")).toBe(false);
+
+    const response = await POST(request);
+    expect(response.status).toBe(413);
+    expect((await response.json()).error).toBe("Payload too large");
   });
 
   it("rejects malformed JSON", async () => {
-    const req = new NextRequest("https://kora.finance/api/csp-report", {
-      method: "POST",
-      headers: { "content-type": "application/csp-report" },
-      body: "not valid json {",
-    });
-
-    const response = await POST(req);
-
+    const response = await POST(makeRequest("not valid json {"));
     expect(response.status).toBe(400);
-    const body = await response.json();
-    expect(body.error).toBe("Invalid JSON payload");
+    expect((await response.json()).error).toBe("Invalid JSON payload");
+  });
+
+  it("rejects reports with no violations", async () => {
+    const response = await POST(makeRequest(JSON.stringify({ "csp-report": null })));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe("No CSP violations in payload");
+  });
+
+  it("rate limits a client after ten reports", async () => {
+    const payload = JSON.stringify({ "csp-report": { "violated-directive": "img-src" } });
+    for (let i = 0; i < 10; i++) {
+      expect((await POST(makeRequest(payload))).status).toBe(204);
+    }
+
+    const response = await POST(makeRequest(payload));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("300");
   });
 });

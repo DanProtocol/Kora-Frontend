@@ -9,9 +9,10 @@
  * Without this endpoint, nonce regressions and third-party script breakages
  * are discovered only via user reports instead of automated monitoring.
  */
+import { createHash } from "node:crypto";
 import { resolveClientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
+import { logger } from "@/lib/logger";
 
 // Rate limit: max 10 reports per IP per 5 minutes
 const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
@@ -24,9 +25,7 @@ const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
 function cleanupExpiredRateLimits() {
   const now = Date.now();
   for (const [ip, data] of rateLimitStore.entries()) {
-    if (now > data.resetAt) {
-      rateLimitStore.delete(ip);
-    }
+    if (now >= data.resetAt) rateLimitStore.delete(ip);
   }
 }
 
@@ -35,14 +34,12 @@ function isRateLimited(ip: string): boolean {
   const now = Date.now();
   const record = rateLimitStore.get(ip);
 
-  if (!record || now > record.resetAt) {
+  if (!record || now >= record.resetAt) {
     rateLimitStore.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return false;
   }
 
-  if (record.count >= RATE_LIMIT_MAX_REPORTS) {
-    return true;
-  }
+  if (record.count >= RATE_LIMIT_MAX_REPORTS) return true;
 
   record.count += 1;
   return false;
@@ -61,7 +58,6 @@ function sanitizeViolationReport(report: unknown): unknown {
     if (key === "document-uri" || key === "documentURL") {
       try {
         const url = new URL(String(value));
-        // Keep only origin + pathname, strip query and hash
         sanitized[key] = `${url.origin}${url.pathname}`;
       } catch {
         sanitized[key] = "[invalid-url]";
@@ -69,7 +65,6 @@ function sanitizeViolationReport(report: unknown): unknown {
     } else if (key === "blocked-uri" || key === "blockedURL") {
       try {
         const url = new URL(String(value));
-        // Keep full origin + path for blocked resource debugging
         sanitized[key] = url.origin + url.pathname;
       } catch {
         sanitized[key] = String(value);
@@ -82,9 +77,7 @@ function sanitizeViolationReport(report: unknown): unknown {
         sanitized[key] = String(value);
       }
     } else if (key === "script-sample" || key === "scriptSample") {
-      // Truncate inline script samples to avoid logging executable code
-      sanitized[key] =
-        typeof value === "string" ? value.slice(0, 100) + "..." : value;
+      sanitized[key] = typeof value === "string" ? value.slice(0, 100) + "..." : value;
     } else {
       sanitized[key] = value;
     }
@@ -93,12 +86,45 @@ function sanitizeViolationReport(report: unknown): unknown {
   return sanitized;
 }
 
-export async function POST(req: NextRequest) {
-  const headersList = headers();
-  const contentType = (await headersList).get("content-type") || "";
-  const ip = resolveClientIp(await headersList);
+class PayloadTooLargeError extends Error {}
 
-  // Rate limiting
+async function readBodyWithLimit(req: NextRequest): Promise<Uint8Array> {
+  if (!req.body) return new Uint8Array();
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    totalBytes += value.byteLength;
+    if (totalBytes > MAX_BODY_SIZE_BYTES) {
+      await reader.cancel();
+      throw new PayloadTooLargeError();
+    }
+    chunks.push(value);
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
+function hashClientIp(ip: string): string {
+  return createHash("sha256").update(ip).digest("hex").slice(0, 16);
+}
+
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  const contentType = req.headers.get("content-type") || "";
+  // Trusted-proxy aware: a client cannot spoof its IP via X-Forwarded-For.
+  const ip = resolveClientIp(req.headers);
+
   if (isRateLimited(ip)) {
     return NextResponse.json(
       { error: "Rate limit exceeded" },
@@ -109,7 +135,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Validate content-type
   const isLegacyFormat = contentType.includes("application/csp-report");
   const isModernFormat = contentType.includes("application/reports+json");
 
@@ -120,51 +145,55 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Check body size before parsing
-  const contentLength = (await headersList).get("content-length");
-  if (contentLength && parseInt(contentLength, 10) > MAX_BODY_SIZE_BYTES) {
+  const contentLength = Number(req.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_SIZE_BYTES) {
     return NextResponse.json({ error: "Payload too large" }, { status: 413 });
   }
 
+  let body: unknown;
   try {
-    const body = await req.json();
-
-    let violations: unknown[] = [];
-
-    if (isLegacyFormat && body["csp-report"]) {
-      // Legacy format: { "csp-report": { ... } }
-      violations = [body["csp-report"]];
-    } else if (isModernFormat && Array.isArray(body)) {
-      // Modern Reporting API: [{ type: "csp-violation", body: { ... } }, ...]
-      violations = body
-        .filter((item: unknown) => typeof item === "object" && item !== null && (item as Record<string, unknown>).type === "csp-violation")
-        .map((item: Record<string, unknown>) => item.body);
-    } else {
-      return NextResponse.json({ error: "Unrecognized report format" }, { status: 400 });
+    const bytes = await readBodyWithLimit(req);
+    body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json({ error: "Payload too large" }, { status: 413 });
     }
-
-    if (violations.length === 0) {
-      return NextResponse.json({ error: "No CSP violations in payload" }, { status: 400 });
-    }
-
-    // Sanitize and log each violation
-    for (const violation of violations) {
-      const sanitized = sanitizeViolationReport(violation);
-      
-      // In production, replace console.warn with lib/logger or external monitoring service
-      console.warn("[CSP Violation]", {
-        ip,
-        timestamp: new Date().toISOString(),
-        report: sanitized,
-      });
-
-      // TODO: integrate with lib/logger once implemented
-      // logger.warn("CSP violation reported", { ip, report: sanitized });
-    }
-
-    return NextResponse.json({ status: "ok", received: violations.length }, { status: 204 });
-  } catch (err) {
-    console.error("[CSP Report] Failed to parse payload:", err);
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+
+  let violations: unknown[] = [];
+  if (isLegacyFormat && typeof body === "object" && body !== null && "csp-report" in body) {
+    const report = (body as Record<string, unknown>)["csp-report"];
+    if (report) violations = [report];
+  } else if (isModernFormat && Array.isArray(body)) {
+    violations = body
+      .filter(
+        (item: unknown) =>
+          typeof item === "object" && item !== null &&
+          (item as Record<string, unknown>).type === "csp-violation"
+      )
+      .map((item: Record<string, unknown>) => item.body);
+  } else {
+    return NextResponse.json({ error: "Unrecognized report format" }, { status: 400 });
+  }
+
+  if (violations.length === 0) {
+    return NextResponse.json({ error: "No CSP violations in payload" }, { status: 400 });
+  }
+
+  for (const violation of violations) {
+    logger.warn("CSP violation reported", {
+      route: "/api/csp-report",
+      clientIpHash: hashClientIp(ip),
+      report: sanitizeViolationReport(violation),
+    });
+  }
+
+  return new NextResponse(null, { status: 204 });
+}
+
+export namespace POST {
+  export function __resetCspReportRateLimits(): void {
+    rateLimitStore.clear();
   }
 }
