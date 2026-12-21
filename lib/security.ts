@@ -421,7 +421,7 @@ export function sanitizeQueryParam(value: string | undefined | null): string {
 // ─── IPFS Metadata Sanitization ───────────────────────────────────────────────
 
 const ALLOWED_STRING_KEYS = new Set([
-  "name", "description", "image", "invoiceNumber", "issuerAddress",
+  "name", "description", "image", "invoiceNumber", "issuerName", "issuerAddress",
   "debtorName", "debtorAddress", "currency", "issueDate", "dueDate",
   "jurisdiction", "category", "documentHash", "documentUrl",
   // Schema versioning (#392) — preserve the version marker through sanitization

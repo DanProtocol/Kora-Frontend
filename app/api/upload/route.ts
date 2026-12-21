@@ -1,10 +1,15 @@
 import { resolveClientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { Buffer } from "node:buffer";
-import { verifyUploadToken } from "@/lib/security";
+import { sanitizeInput, sanitizeIpfsMetadata, verifyUploadToken } from "@/lib/security";
 import { logger } from "@/lib/logger";
 import { verifyCsrf } from "@/lib/csrf";
-import { MAX_INVOICE_PDF_BYTES } from "@/lib/validations/upload";
+import { MAX_INVOICE_METADATA_BYTES, MAX_INVOICE_PDF_BYTES } from "@/lib/validations/upload";
+import {
+  detectMetadataVersion,
+  legacyInvoiceMetadataSchema,
+  validateInvoiceMetadata,
+} from "@/lib/invoiceMetadata";
 
 const PINATA_BASE = "https://api.pinata.cloud";
 const PINATA_JWT = process.env.PINATA_JWT ?? "";
@@ -154,6 +159,33 @@ async function virusScan(buffer: Buffer, filename: string): Promise<VirusScanRes
   }
 }
 
+type MetadataCheck =
+  | { ok: true; metadata: Record<string, unknown> }
+  | { ok: false; status: 400 | 413; code: "invalid_metadata" | "metadata_too_large"; error: string };
+
+/**
+ * Validate JSON metadata before it is pinned. Accepts the versioned V1 invoice
+ * schema and the legacy camelCase shape (lib/invoiceMetadata.ts); anything else
+ * is rejected. Unknown keys are dropped, so only the known shape is pinned.
+ */
+function checkJsonMetadata(raw: unknown): MetadataCheck {
+  if (!isRecord(raw) || Array.isArray(raw)) {
+    return { ok: false, status: 400, code: "invalid_metadata", error: "metadata must be a JSON object" };
+  }
+  if (Buffer.byteLength(JSON.stringify(raw), "utf8") > MAX_INVOICE_METADATA_BYTES) {
+    return { ok: false, status: 413, code: "metadata_too_large", error: "metadata is too large" };
+  }
+
+  const version = detectMetadataVersion(raw);
+  if (version === "1.0") {
+    const result = validateInvoiceMetadata(raw);
+    if (result.success) return { ok: true, metadata: result.data };
+  } else if (version === "legacy" && legacyInvoiceMetadataSchema.safeParse(raw).success) {
+    return { ok: true, metadata: sanitizeIpfsMetadata(raw) };
+  }
+  return { ok: false, status: 400, code: "invalid_metadata", error: "metadata is not valid invoice metadata" };
+}
+
 function checkRateLimit(wallet: string) {
   const now = Date.now();
   const arr = rateLimitMap.get(wallet) || [];
@@ -257,7 +289,7 @@ export async function POST(req: NextRequest) {
       const body = await readJsonRecord(new Response(JSON.stringify(await req.json())));
       const wallet = getString(body.walletAddress);
       const metadata = body.metadata;
-      const name = getString(body.name) || "metadata";
+      const name = sanitizeInput(getString(body.name), 128) || "metadata";
 
       if (!wallet || !metadata) return NextResponse.json({ error: "walletAddress and metadata are required", requestId }, { status: 400 });
 
@@ -265,7 +297,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Rate limit exceeded", requestId }, { status: 429 });
       }
 
-      // Optional: could run lightweight metadata checks here
+      const checked = checkJsonMetadata(metadata);
+      if (!checked.ok) {
+        return NextResponse.json({ error: checked.error, code: checked.code, requestId }, { status: checked.status });
+      }
 
       const pinRes = await fetch(`${PINATA_BASE}/pinning/pinJSONToIPFS`, {
         method: "POST",
@@ -273,7 +308,7 @@ export async function POST(req: NextRequest) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${PINATA_JWT}`,
         },
-        body: JSON.stringify({ pinataMetadata: { name }, pinataContent: metadata }),
+        body: JSON.stringify({ pinataMetadata: { name }, pinataContent: checked.metadata }),
       });
 
       const pinJson = (await readJsonRecord(pinRes)) as PinataResponse;

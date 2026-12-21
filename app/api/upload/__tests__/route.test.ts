@@ -35,6 +35,16 @@ const MOCK_WALLET = "GABC1234567890TESTADDRESS";
 const MOCK_TOKEN  = "mock_upload_token"; // verifyUploadToken short-circuits for this
 const MOCK_CID    = "QmMockCidForTest1234567890";
 
+/** Legacy-shape invoice metadata that passes the route's metadata validation. */
+const VALID_METADATA = {
+  invoiceNumber: "INV-001",
+  issuerAddress: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+  debtorName: "Debtor Co",
+  amount: 5000,
+  currency: "USDC",
+  dueDate: "2025-03-01",
+};
+
 /** Minimal valid PDF: starts with %PDF- magic bytes. */
 function makePdfBuffer(sizeBytes = 100): Buffer {
   const buf = Buffer.alloc(sizeBytes, 0x20); // fill with spaces
@@ -377,7 +387,7 @@ describe("POST /api/upload", () => {
     const res = await POST(
       makeJsonRequest({
         walletAddress: MOCK_WALLET,
-        metadata: { invoiceNumber: "INV-001", amount: 5000 },
+        metadata: VALID_METADATA,
         name: "invoice-meta",
       }),
     );
@@ -412,7 +422,7 @@ describe("POST /api/upload", () => {
     const res = await POST(
       makeJsonRequest({
         walletAddress: MOCK_WALLET,
-        metadata: { invoiceNumber: "INV-002" },
+        metadata: VALID_METADATA,
       }),
     );
     expect(res.status).toBe(502);

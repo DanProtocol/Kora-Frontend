@@ -666,6 +666,7 @@ sequenceDiagram
 3. **Bearer Token & Session Check:** Parse Bearer token from the `Authorization` header. Verify that the token corresponds to an active, verified wallet session via `kora:session:verified:<wallet>` in Redis (mirroring `lib/verifiedSessions.ts`). If missing or expired, return `401 Unauthorized`.
 4. **Wallet Rate Limit Gate:** Extract the target wallet address from the multipart form data or JSON body. Check upload count against `kora:ratelimit:wallet:<wallet>` in Redis. If $\ge 10$ uploads occurred within the past 1 hour, return `429 Rate limit exceeded`.
 5. **Payload Validation & Antivirus:** Enforce maximum file size (10 MB), validate PDF magic bytes (`%PDF-`), and submit to VirusTotal (if `VIRUSTOTAL_API_KEY` is configured).
+   For JSON metadata uploads, `metadata` must be a JSON object no larger than `MAX_INVOICE_METADATA_BYTES` (64 KB, `lib/validations/upload.ts`) and must match either the V1 invoice schema or the legacy camelCase shape from `lib/invoiceMetadata.ts`. Unknown keys are dropped (V1 via the Zod schema, legacy via `sanitizeIpfsMetadata`) and the pin `name` goes through `sanitizeInput` (max 128 chars). Failures return `413` (`code: "metadata_too_large"`) or `400` (`code: "invalid_metadata"`) without calling Pinata.
 6. **IPFS Pinning:** Post file/metadata to Pinata using `PINATA_JWT`. Return the generated IPFS CID (`IpfsHash`) to the caller.
 
 ---
