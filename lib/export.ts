@@ -1,3 +1,6 @@
+import { getMaskedDebtorName } from "@/lib/debtorPrivacy";
+import type { Invoice } from "@/types/invoice";
+
 /**
  * exportPdf — captures a DOM element and downloads it as a PDF.
  *
@@ -163,6 +166,31 @@ export interface CsvOptions {
   headerLabels?: Record<string, string>;
 }
 
+export interface SmeInvoiceCsvRow extends Record<string, unknown> {
+  invoiceNumber: string;
+  debtorName: string;
+  amount: number;
+  currency: string;
+  apr: number;
+  status: string;
+  dueDate: string;
+  createdAt: string;
+}
+
+/** Builds SME export rows with debtor names masked according to invoice privacy. */
+export function buildSmeInvoiceCsvRows(invoices: Invoice[]): SmeInvoiceCsvRow[] {
+  return invoices.map((invoice) => ({
+    invoiceNumber: invoice.metadata.invoiceNumber,
+    debtorName: getMaskedDebtorName(invoice),
+    amount: invoice.metadata.amount,
+    currency: invoice.metadata.currency,
+    apr: invoice.terms.apr,
+    status: invoice.status,
+    dueDate: invoice.metadata.dueDate,
+    createdAt: invoice.createdAt,
+  }));
+}
+
 /** Serializes rows to CSV text (RFC 4180 quoting). Pure; used by `exportCsv`. */
 export function buildCsv<T extends Record<string, unknown>>(
   data: T[],
@@ -175,9 +203,13 @@ export function buildCsv<T extends Record<string, unknown>>(
 
   const escape = (val: unknown): string => {
     const str = val == null ? "" : String(val);
-    return str.includes(delimiter) || str.includes('"') || str.includes("\n") || str.includes("\r")
-      ? `"${str.replace(/"/g, '""')}"`
-      : str;
+    // Keep numbers (including locale-formatted numeric strings) parseable; prefix
+    // other formula-leading cells so spreadsheet apps treat them as text.
+    const isNumeric = typeof val === "number" || /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(str);
+    const safe = !isNumeric && /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return safe.includes(delimiter) || safe.includes('"') || safe.includes("\n") || safe.includes("\r")
+      ? `"${safe.replace(/"/g, '""')}"`
+      : safe;
   };
 
   const headerRow = cols.map((c) => escape(options.headerLabels?.[c] ?? c)).join(delimiter);
@@ -221,7 +253,7 @@ export function exportCsv<T extends Record<string, unknown>>(
 /**
  * exportInvoiceCalendarIcs — exports an invoice repayment/maturity date as an ICS calendar file.
  *
- * Generates RFC 5545 compliant iCalendar event file with zero PII beyond invoice number and amount.
+ * Generates an RFC 5545 compliant calendar event without debtor identity.
  */
 export function exportInvoiceCalendarIcs(invoice: {
   id: string;
@@ -245,8 +277,7 @@ export function exportInvoiceCalendarIcs(invoice: {
   const endStr = formatDateUtc(dtEnd);
 
   const summary = `Invoice Repayment Due: ${invoice.metadata.invoiceNumber}`;
-  const debtorText = invoice.metadata.debtorName ? ` (${invoice.metadata.debtorName})` : "";
-  const description = `Repayment due for invoice ${invoice.metadata.invoiceNumber}${debtorText}. Amount: ${invoice.metadata.amount} ${invoice.metadata.currency}, APR: ${invoice.terms.apr}%.`;
+  const description = `Repayment due for invoice ${invoice.metadata.invoiceNumber}. Amount: ${invoice.metadata.amount} ${invoice.metadata.currency}, APR: ${invoice.terms.apr}%.`;
 
   const icsLines = [
     "BEGIN:VCALENDAR",

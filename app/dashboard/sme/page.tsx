@@ -71,7 +71,7 @@ import { useSMEInvoices } from "@/hooks/useInvoices";
 import { useTransaction } from "@/hooks/useTransaction";
 import { useTxSimulation } from "@/hooks/useTxSimulation";
 import { TxSimulationPreview } from "@/components/invoice/TxSimulationPreview";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { lazyModules } from "@/lib/lazyModules";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
@@ -94,6 +94,7 @@ import type { ColumnDef } from "@/types/table";
 import EmptyState from "@/components/ui/EmptyState";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import ShareInvoiceButton from "@/components/invoice/ShareInvoiceButton";
+import { buildSmeInvoiceCsvRows, exportCsv } from "@/lib/export";
 
 // Filter values in display order. Labels resolve from
 // `smeDashboard.statusFilters.*` at render time so the dropdown follows the
@@ -204,6 +205,7 @@ export default function SMEDashboardPage() {
   const router = useRouter();
   const { isConnected, address, signTransaction } = useWallet();
   const { setWalletModalOpen } = useUIStore();
+  const locale = useLocale();
   const t = useTranslations("smeDashboard");
   const tCommon = useTranslations("common");
   const tLazy = useTranslations("lazyModules");
@@ -490,41 +492,33 @@ export default function SMEDashboardPage() {
     if (selectedInvoices.length === 0) return;
 
     const headers = [
-      t("export.headers.invoiceNumber"),
-      t("export.headers.debtor"),
-      t("export.headers.amount"),
-      t("export.headers.currency"),
-      t("export.headers.apr"),
-      t("export.headers.status"),
-      t("export.headers.dueDate"),
-      t("export.headers.createdAt"),
+      "invoiceNumber",
+      "debtorName",
+      "amount",
+      "currency",
+      "apr",
+      "status",
+      "dueDate",
+      "createdAt",
     ];
 
-    const rows = selectedInvoices.map(inv => [
-      inv.metadata.invoiceNumber,
-      inv.metadata.debtorName,
-      inv.metadata.amount,
-      inv.metadata.currency,
-      inv.terms.apr,
-      inv.status,
-      inv.metadata.dueDate,
-      inv.createdAt
-    ]);
+    const headerLabels = {
+      invoiceNumber: t("export.headers.invoiceNumber"),
+      debtorName: t("export.headers.debtor"),
+      amount: t("export.headers.amount"),
+      currency: t("export.headers.currency"),
+      apr: t("export.headers.apr"),
+      status: t("export.headers.status"),
+      dueDate: t("export.headers.dueDate"),
+      createdAt: t("export.headers.createdAt"),
+    };
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map(row => row.join(","))
-    ].join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `invoices_export_${new Date().toISOString().split('T')[0]}.csv`);
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportCsv(
+      buildSmeInvoiceCsvRows(selectedInvoices),
+      `invoices_export_${new Date().toISOString().split("T")[0]}.csv`,
+      headers,
+      { locale, headerLabels }
+    );
     toast.success(t("export.success", { count: selectedInvoices.length }));
   };
 

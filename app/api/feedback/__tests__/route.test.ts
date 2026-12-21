@@ -8,7 +8,7 @@ vi.mock("@/lib/csrf", () => ({
   verifyCsrf: vi.fn(() => null),
 }));
 vi.mock("@/lib/logger", () => ({
-  logger: { info: vi.fn(), error: vi.fn() },
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 const ghFetch = vi.fn();
@@ -197,6 +197,62 @@ describe("POST /api/feedback payload validation (Issue #1021)", () => {
     it("includes the request id in validation errors", async () => {
       const res = await POST(makeRequest({}, { "x-request-id": "abc-123" }) as any);
       expect((await res.json()).requestId).toBe("abc-123");
+    });
+  });
+
+  describe("feedback rate-limit configuration (Issue #1342)", () => {
+    beforeEach(() => {
+      delete process.env.GITHUB_FEEDBACK_TOKEN;
+      delete process.env.GITHUB_FEEDBACK_REPO;
+      vi.mocked(logger.warn).mockClear();
+    });
+
+    afterEach(() => {
+      delete process.env.FEEDBACK_RATE_LIMIT_MAX;
+      delete process.env.FEEDBACK_RATE_LIMIT_WINDOW_MS;
+      vi.resetModules();
+    });
+
+    it("falls back for abc, zero, and negative settings and warns once per setting", async () => {
+      for (const [index, value] of ["abc", "0", "-1"].entries()) {
+        process.env.FEEDBACK_RATE_LIMIT_MAX = value;
+        process.env.FEEDBACK_RATE_LIMIT_WINDOW_MS = value;
+        vi.resetModules();
+        const { POST: configuredPost } = await import("../route");
+        const { logger: configuredLogger } = await import("@/lib/logger");
+
+        const results = [];
+        for (let i = 0; i < 6; i += 1) {
+          results.push(
+            await configuredPost(
+              makeRequest(widgetPayload(), {
+                "x-forwarded-for": `192.0.2.${10 + index}`,
+              }) as any
+            )
+          );
+        }
+
+        expect(results.slice(0, 5).every((response) => response.status === 200)).toBe(true);
+        expect(results[5].status).toBe(429);
+        expect(configuredLogger.warn).toHaveBeenCalledTimes(2);
+      }
+    });
+
+    it("honors valid positive integer limits and windows", async () => {
+      process.env.FEEDBACK_RATE_LIMIT_MAX = "2";
+      process.env.FEEDBACK_RATE_LIMIT_WINDOW_MS = "2000";
+      vi.resetModules();
+      const { POST: configuredPost } = await import("../route");
+      const { logger: configuredLogger } = await import("@/lib/logger");
+      const submit = () =>
+        configuredPost(makeRequest(widgetPayload(), { "x-forwarded-for": "192.0.2.11" }) as any);
+
+      expect((await submit()).status).toBe(200);
+      expect((await submit()).status).toBe(200);
+      const limited = await submit();
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get("Retry-After")).toBe("2");
+      expect(configuredLogger.warn).not.toHaveBeenCalled();
     });
   });
 

@@ -354,9 +354,15 @@ NEXT_PUBLIC_ENABLE_PWA_INSTALL_ANALYTICS=false  # Privacy-safe install prompt an
 # Nightly E2E (test-only — read by e2e/testnet-nightly.spec.ts, not by the app)
 # NIGHTLY_CONSOLE_ERROR_ALLOWLIST=ResizeObserver loop limit exceeded,Download the React DevTools
 # NIGHTLY_CONSOLE_ERROR_STRICT=true
+
+# Feedback API rate limiting (positive integers; defaults: 5 requests per 600000 ms)
+FEEDBACK_RATE_LIMIT_MAX=5
+FEEDBACK_RATE_LIMIT_WINDOW_MS=600000
 ```
 
 > **Invoice comparison:** When `NEXT_PUBLIC_ENABLE_COMPARISON=true`, marketplace cards show **Add to Compare**. Select up to **4** invoices, open the comparison table, and share the URL (`?compare=…`) to restore the selection. See `lib/featureFlags.ts` and `lib/comparison.ts`.
+
+> **Feedback API rate limits:** `FEEDBACK_RATE_LIMIT_MAX` sets the allowed submissions per client and `FEEDBACK_RATE_LIMIT_WINDOW_MS` sets the window in milliseconds. Both must be positive integers; missing values use the defaults above, and invalid values are logged once at startup and fall back to the defaults.
 
 > **Maturity reminder quiet hours:** When `NEXT_PUBLIC_ENABLE_MATURITY_REMINDER_QUIET_HOURS` is unset or `true`, maturity reminder notifications are suppressed during the user's configured quiet hours (stored in `store/settingsStore.ts` and consumed by `hooks/useMaturityReminder.ts`). Reminders that fall inside the window are deferred to the first moment after quiet hours end rather than dropped. Set the flag to `false` to disable quiet-hours handling entirely (e.g. for debugging reminder delivery). The flag defaults to enabled so missing configuration never causes night-time notification spam.
 

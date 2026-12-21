@@ -29,8 +29,30 @@ const CONTEXT_KEYS = new Set(["url", "walletAddress", "userAgent", "timestamp"])
 // ── Rate limiting (Issue #1265) ─────────────────────────────────────────────
 // Lightweight in-memory limiter keyed by wallet address (when present) or IP.
 // Defaults: 5 submissions per 10 minutes. Override via env if needed.
-const RATE_LIMIT_MAX = Number(process.env.FEEDBACK_RATE_LIMIT_MAX ?? 5);
-const RATE_LIMIT_WINDOW_MS = Number(process.env.FEEDBACK_RATE_LIMIT_WINDOW_MS ?? 10 * 60 * 1000);
+const DEFAULT_RATE_LIMIT_MAX = 5;
+const DEFAULT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+
+function readPositiveIntegerEnv(name: string, defaultValue: number): number {
+  const raw = process.env[name];
+  if (raw === undefined) return defaultValue;
+
+  const value = raw.trim();
+  const parsed = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(parsed) || parsed <= 0) {
+    logger.warn("Invalid feedback rate-limit configuration; using default", {
+      variable: name,
+      defaultValue,
+    });
+    return defaultValue;
+  }
+  return parsed;
+}
+
+const RATE_LIMIT_MAX = readPositiveIntegerEnv("FEEDBACK_RATE_LIMIT_MAX", DEFAULT_RATE_LIMIT_MAX);
+const RATE_LIMIT_WINDOW_MS = readPositiveIntegerEnv(
+  "FEEDBACK_RATE_LIMIT_WINDOW_MS",
+  DEFAULT_RATE_LIMIT_WINDOW_MS
+);
 
 interface RateLimitEntry {
   count: number;
