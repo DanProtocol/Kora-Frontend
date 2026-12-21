@@ -11,6 +11,10 @@ import { useUIStore } from "@/store/uiStore";
 import { useWalletStore } from "@/store/walletStore";
 import { useTransactionHistoryStore } from "@/store/transactionHistoryStore";
 import { isFeatureEnabled } from "@/lib/featureFlags";
+import {
+  isHardwareWalletBrowserSupported,
+  getHardwareWalletBrowserGuidance,
+} from "@/components/wallet/hardwareWalletBrowserSupport";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
@@ -167,6 +171,77 @@ describe("Hardware-Wallet Friendly Signing Timeouts UX — Issue #579", () => {
       } finally {
         globalThis.fetch = originalFetch;
       }
+    });
+  });
+
+  describe("Hardware-wallet unsupported browser detection — Issue #1189", () => {
+    const originalNavigator = globalThis.navigator;
+
+    function setUserAgent(userAgent: string) {
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: { ...originalNavigator, userAgent },
+      });
+    }
+
+    afterEach(() => {
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: originalNavigator,
+      });
+    });
+
+    it("treats desktop Chrome as supported for hardware-wallet signing", () => {
+      setUserAgent(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+      );
+      expect(isHardwareWalletBrowserSupported()).toBe(true);
+      expect(getHardwareWalletBrowserGuidance()).toBeNull();
+    });
+
+    it("treats desktop Firefox as supported for hardware-wallet signing", () => {
+      setUserAgent(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:121.0) Gecko/20100101 Firefox/121.0"
+      );
+      expect(isHardwareWalletBrowserSupported()).toBe(true);
+      expect(getHardwareWalletBrowserGuidance()).toBeNull();
+    });
+
+    it("flags mobile browsers as unsupported and returns guidance", () => {
+      setUserAgent(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+      );
+      expect(isHardwareWalletBrowserSupported()).toBe(false);
+      const guidance = getHardwareWalletBrowserGuidance();
+      expect(guidance).not.toBeNull();
+      expect(guidance?.reason).toBe("mobile");
+    });
+
+    it("flags in-app webviews as unsupported and returns guidance", () => {
+      setUserAgent(
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 wv"
+      );
+      expect(isHardwareWalletBrowserSupported()).toBe(false);
+      const guidance = getHardwareWalletBrowserGuidance();
+      expect(guidance).not.toBeNull();
+      expect(guidance?.reason).toBe("webview");
+    });
+
+    it("flags unknown/unsupported browsers as unsupported with guidance", () => {
+      setUserAgent("SomeUnknownBrowser/1.0");
+      expect(isHardwareWalletBrowserSupported()).toBe(false);
+      const guidance = getHardwareWalletBrowserGuidance();
+      expect(guidance).not.toBeNull();
+      expect(guidance?.reason).toBe("unsupported");
+    });
+
+    it("defaults to safe unsupported guidance when navigator is unavailable", () => {
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: undefined,
+      });
+      expect(isHardwareWalletBrowserSupported()).toBe(false);
+      expect(getHardwareWalletBrowserGuidance()).not.toBeNull();
     });
   });
 });
