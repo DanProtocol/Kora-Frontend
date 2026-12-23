@@ -336,7 +336,9 @@
       "copied": "تم النسخ!",
       "clearAriaLabel": "مسح جميع المقارنات",
       "selectAtLeastTwo": "حدد فاتورتين على الأقل للمقارنة",
-      "openTable": "فتح جدول المقارنة"
+      "openTable": "فتح جدول المقارنة",
+      "maxReached": "تم بلوغ الحد الأقصى",
+      "limitReached": "المقارنة ممتلئة: الحد الأقصى {max} فاتورة. أزل واحدة لإضافة أخرى."
     },
     "watchlist": {
       "ariaLabel": "قائمة مراقبة الفواتير",
@@ -934,7 +936,26 @@
     "empty": { "portfolio": "لا تتوفر بيانات للمحفظة", "yield": "لا تتوفر بيانات للعائد", "risk": "لا تتوفر بيانات للمخاطر", "monthly": "لا تتوفر بيانات للعوائد الشهرية", "allocation": "لا تتوفر بيانات للتوزيع", "benchmark": "لا تتوفر بيانات للمؤشرات المرجعية" },
     "columns": { "month": "الشهر", "value": "القيمة", "yield": "العائد", "riskTier": "مستوى المخاطر", "allocation": "التوزيع", "return": "العائد" },
     "exporting": "جارٍ التصدير…",
-    "exportError": "تعذّر تصدير {chart}. يُرجى المحاولة مرة أخرى."
+    "exportError": "تعذّر تصدير {chart}. يُرجى المحاولة مرة أخرى.",
+    "portfolioGrowth": "نمو المحفظة (USDC)",
+    "monthlyYield": "العائد الشهري المكتسب (USDC)",
+    "riskDistribution": "توزيع المخاطر",
+    "monthlyReturn": "معدل العائد الشهري (%)",
+    "noPositions": "لا توجد مراكز للتوزيع بعد",
+    "portfolioLabel": "المحفظة",
+    "yieldLabel": "العائد",
+    "allocationLabel": "التوزيع",
+    "returnLabel": "العائد",
+    "noAprDistribution": "لا تتوفر بيانات لتوزيع APR",
+    "aprHistogramAriaLabel": "الرسم البياني لتوزيع APR",
+    "aprYieldRanges": "نطاقات عائد APR",
+    "invoiceCount": "{count, plural, zero {لا توجد فواتير} one {فاتورة واحدة} two {فاتورتان} few {# فواتير} many {# فاتورة} other {# فاتورة}}",
+    "invoicesLabel": "الفواتير",
+    "noRiskTierData": "لا تتوفر بيانات لمستوى المخاطر",
+    "riskTierDistributionAriaLabel": "توزيع مستوى المخاطر",
+    "riskTierAllocation": "تخصيص مستوى المخاطر",
+    "clickToFilter": "انقر للتصفية",
+    "filterByRiskTier": "التصفية حسب مستوى المخاطر {tier}"
   },
     "exportPortfolio": "تصدير CSV للمحفظة",
     "exportYield": "تصدير CSV للعوائد",
@@ -1910,5 +1931,8 @@
       "optionsLoaded": "{count, plural, =0 {لا توجد خيارات متاحة} one {خيار واحد متاح} two {خياران متاحان} few {# خيارات متاحة} many {# خيارًا متاحًا} other {# خيار متاح}}",
       "loadError": "تعذّر تحميل الخيارات"
     }
+  },
+  "featureFlags": {
+    "featureDisabled": "هذه الميزة معطّلة حاليًا ({flag})."
   }
 }

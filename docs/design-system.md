@@ -199,6 +199,22 @@ Screen readers rely on semantic landmarks to navigate page regions efficiently. 
 - **Footer changelog button** stores a ref to the trigger; when `uiStore.changelogOpen` transitions from `true` → `false`, focus is programmatically restored to the button via `useEffect`.
 - **Page navigation** (via Next.js `<Link>`) moves focus to the new page's `<main>` element automatically; no custom focus management is needed for route changes.
 
+### Chart text alternatives
+
+Recharts renders each chart as an SVG without an accessible name. Analytics and
+marketplace charts therefore render a text summary built from the
+`analytics.chartA11y` messages (see `lib/chartA11y.ts`):
+
+- Non-interactive charts wrap the chart in a `role="img"` element whose
+  `aria-label` lists the series or segments (`chartA11y.series`,
+  `chartA11y.distribution`, `chartA11y.segment`).
+- Interactive widgets such as `MarketplaceRiskDistribution` keep their buttons
+  in the accessibility tree and add a visually-hidden summary instead.
+- Empty datasets announce `analytics.chartA11y.empty`; the visible empty state
+  uses the matching `analytics.charts.empty.*` copy.
+- Add or update the `analytics.chartA11y` locale keys in all four message files
+  when the summary format changes, then run `npm run check:i18n`.
+
 ### Skip Links
 
 The top-level layout places a visually-hidden "Skip to main content" link as the first focusable element in `<body>`. It targets the `main#main-content` landmark and becomes visible on keyboard focus, allowing keyboard users to bypass repeated navigation chrome.
