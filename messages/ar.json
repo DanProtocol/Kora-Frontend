@@ -1815,14 +1815,20 @@
   "vintageCohorts": {
     "title": "مجموعات حسب شهر التمويل",
     "subtitle": "المراكز مجمّعة حسب شهر تمويلها.",
+    "caption": "أداء المجموعات حسب شهر التمويل",
     "month": "الدفعة",
     "positions": "المراكز",
     "invested": "المستثمر",
     "weightedApr": "العائد السنوي المرجّح",
     "defaultRate": "معدل التعثر",
     "empty": "لا توجد مراكز ممولة هذا الشهر",
+    "emptyRowLabel": "لا توجد مراكز ممولة في {month}",
     "noData": "لا توجد مراكز ممولة للتجميع بعد.",
-    "export": "تصدير المجموعات"
+    "export": "تصدير المجموعات",
+    "exportLabel": "تصدير مجموعات الدفعات بصيغة CSV",
+    "weightedAprLabel": "العائد السنوي المرجّح: {value}",
+    "weightedAprUnavailable": "العائد السنوي المرجّح: غير متاح",
+    "defaultRateLabel": "معدل التعثر: {value}"
   },
   "secondary": {
     "filters": {

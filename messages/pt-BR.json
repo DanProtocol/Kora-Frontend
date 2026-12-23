@@ -1815,14 +1815,20 @@
   "vintageCohorts": {
     "title": "Safras por mês",
     "subtitle": "Posições agrupadas pelo mês em que foram financiadas.",
+    "caption": "Desempenho das safras por mês de financiamento",
     "month": "Safra",
     "positions": "Posições",
     "invested": "Investido",
     "weightedApr": "APR ponderada",
     "defaultRate": "Taxa de inadimplência",
     "empty": "Nenhuma posição financiada neste mês",
+    "emptyRowLabel": "Nenhuma posição financiada em {month}",
     "noData": "Ainda não há posições financiadas para agrupar.",
-    "export": "Exportar safras"
+    "export": "Exportar safras",
+    "exportLabel": "Exportar safras por mês como CSV",
+    "weightedAprLabel": "APR ponderada: {value}",
+    "weightedAprUnavailable": "APR ponderada: indisponível",
+    "defaultRateLabel": "Taxa de inadimplência: {value}"
   },
   "secondary": {
     "filters": {

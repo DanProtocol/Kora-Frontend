@@ -138,6 +138,31 @@ as a named term–definition pair rather than disconnected text.
 - Axe coverage and semantic-markup assertions are in
   `components/invoice/__tests__/PositionDetailDrawer.test.tsx`.
 
+### VintageCohortTable — semantic table headers and caption (#1395)
+
+`components/analytics/VintageCohortTable.tsx` now carries full semantic table
+markup required for screen readers to associate cells with their headers:
+
+- `<caption class="sr-only">` uses the `vintageCohorts.caption` i18n key (a
+  more descriptive string than the visible heading) so the table is identifiable
+  without being on-screen.
+- All `<th>` elements in `<thead>` carry `scope="col"`; row headers in
+  `<tbody>` carry `scope="row"` — these were already present and are preserved.
+- Percentage cells (`weightedApr`, `defaultRate`) now carry `aria-label`
+  attributes that prefix the column name: e.g. "Weighted APR: 10.50%". When
+  APR is null the label reads "Weighted APR: unavailable" and the cell shows "—".
+- Empty gap-month cells carry `aria-label="No positions funded in {month}"`
+  so AT users hear the month name in context.
+- The wrapping `<section>` has `aria-label={t("title")}` for landmark navigation.
+- The export button has `aria-label={t("exportLabel")}` for unambiguous naming.
+- Six new i18n keys (`caption`, `emptyRowLabel`, `exportLabel`,
+  `weightedAprLabel`, `weightedAprUnavailable`, `defaultRateLabel`) added to
+  all four locale files (`en`, `es`, `pt-BR`, `ar`).
+- No visual change: all existing Tailwind classes preserved.
+- No new environment variables or feature flags are introduced.
+- Axe coverage, header-scope assertions, and percentage-cell label tests are in
+  `components/analytics/__tests__/VintageCohortTable.test.tsx`.
+
 ## Repository docs (root)
 
 | Document                           | Description                                       |

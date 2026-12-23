@@ -1797,14 +1797,20 @@
   "vintageCohorts": {
     "title": "Vintage cohorts",
     "subtitle": "Positions grouped by the month they were funded.",
+    "caption": "Vintage cohort performance by funding month",
     "month": "Vintage",
     "positions": "Positions",
     "invested": "Invested",
     "weightedApr": "Weighted APR",
     "defaultRate": "Default rate",
     "empty": "No positions funded this month",
+    "emptyRowLabel": "No positions funded in {month}",
     "noData": "No funded positions to group yet.",
-    "export": "Export cohorts"
+    "export": "Export cohorts",
+    "exportLabel": "Export vintage cohorts as CSV",
+    "weightedAprLabel": "Weighted APR: {value}",
+    "weightedAprUnavailable": "Weighted APR: unavailable",
+    "defaultRateLabel": "Default rate: {value}"
   },
   "secondary": {
     "filters": {

@@ -1815,14 +1815,20 @@
   "vintageCohorts": {
     "title": "Cohortes por añada",
     "subtitle": "Posiciones agrupadas por el mes en que se financiaron.",
+    "caption": "Rendimiento de cohortes por añada según mes de financiación",
     "month": "Añada",
     "positions": "Posiciones",
     "invested": "Invertido",
     "weightedApr": "TAE ponderada",
     "defaultRate": "Tasa de impago",
     "empty": "Ninguna posición financiada este mes",
+    "emptyRowLabel": "Ninguna posición financiada en {month}",
     "noData": "Aún no hay posiciones financiadas para agrupar.",
-    "export": "Exportar cohortes"
+    "export": "Exportar cohortes",
+    "exportLabel": "Exportar cohortes por añada como CSV",
+    "weightedAprLabel": "TAE ponderada: {value}",
+    "weightedAprUnavailable": "TAE ponderada: no disponible",
+    "defaultRateLabel": "Tasa de impago: {value}"
   },
   "secondary": {
     "filters": {
