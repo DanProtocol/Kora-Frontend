@@ -27,11 +27,7 @@ const YieldProjectionCalculator = dynamic(
 );
 import { BarChart3, DollarSign, TrendingUp, Shield } from "lucide-react";
 import { AnalyticsSkeleton } from "@/components/ui/skeleton";
-import {
-  AnalyticsCharts,
-  YieldVarianceChart,
-  YieldProjectionCalculator,
-} from "@/lib/lazyModules";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { StatCard } from "@/components/ui/stat-card";
 import { useWallet } from "@/hooks/useWallet";
 import { useFormatters } from "@/hooks/useFormatters";
@@ -91,6 +87,7 @@ function PortfolioAnalyticsInner() {
   const { setFilters, resetFilters } = useInvoiceStore();
   const t = useTranslations("analytics");
   const tCommon = useTranslations("common");
+  const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -329,6 +326,7 @@ function PortfolioAnalyticsInner() {
           analyticsChartExportFilename(type, "csv"),
           [...ANALYTICS_CHART_COLUMNS[type]],
           {
+            locale,
             headerLabels: {
               month: t("charts.columns.month"),
               value: t("charts.columns.value"),
@@ -346,7 +344,7 @@ function PortfolioAnalyticsInner() {
         );
       }
     },
-    [portfolio, yieldData, risk, monthly, t, analyticsChartTitle]
+    [portfolio, yieldData, risk, monthly, t, locale, analyticsChartTitle]
   );
 
   const handleExportChartPng = useCallback(

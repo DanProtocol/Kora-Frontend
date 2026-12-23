@@ -127,7 +127,12 @@ export function InvoiceMetadataViewer({ invoice, isFunded = false }: InvoiceMeta
       <div className="group relative flex flex-col gap-1 rounded-lg border border-transparent p-2 transition-colors hover:bg-muted/50 hover:border-border">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
-          {canCopy && <CopyButton text={copyText} className="h-6 w-6 opacity-0 group-hover:opacity-100" />}
+          {canCopy && (
+            <CopyButton
+              text={copyText}
+              className="h-6 w-6 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100"
+            />
+          )}
         </div>
         <div className="flex items-center gap-2 overflow-hidden">
           {isSensitive ? (
@@ -296,7 +301,12 @@ export function InvoiceMetadataViewer({ invoice, isFunded = false }: InvoiceMeta
                <User className="h-4 w-4 text-muted-foreground mt-0.5" />
                <div className="flex flex-col gap-0.5 overflow-hidden flex-1 min-w-0">
                  <span className="text-[10px] font-medium uppercase text-muted-foreground">Debtor Address</span>
-                 <span className="truncate text-xs text-foreground" title={debtorAddress}>{debtorAddress}</span>
+                 <div className="flex items-center gap-1 overflow-hidden">
+                   <span className="truncate text-xs text-foreground" title={debtorAddress}>{debtorAddress}</span>
+                   {effectivePrivacy === "full" && debtorAddress && (
+                     <CopyButton text={debtorAddress} className="shrink-0 h-5 w-5 p-1" />
+                   )}
+                 </div>
                </div>
              </div>
              <div className="flex items-start gap-3 rounded-lg bg-muted/30 p-3">

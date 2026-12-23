@@ -340,4 +340,35 @@ describe("InvoiceMetadataViewer — address copy buttons", () => {
     });
     expect(copyBtns.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("renders a working CopyButton directly in the Debtor Address row only when privacy is 'full'", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    const { rerender } = render(
+      <InvoiceMetadataViewer invoice={{ ...BASE_INVOICE, debtorPrivacy: "full" }} isFunded={false} />,
+    );
+    const debtorRow = screen.getByText("Debtor Address").closest("div");
+    expect(debtorRow).not.toBeNull();
+    const copyBtn = debtorRow!.querySelector('button[aria-label="copyButton.copyAriaLabel"]');
+    expect(copyBtn).not.toBeNull();
+
+    await userEvent.click(copyBtn!);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(BASE_INVOICE.metadata.debtorAddress));
+
+    rerender(
+      <InvoiceMetadataViewer invoice={{ ...BASE_INVOICE, debtorPrivacy: "anonymized" }} isFunded={false} />,
+    );
+    const hiddenRow = screen.getByText("Debtor Address").closest("div");
+    expect(hiddenRow!.querySelector("button")).toBeNull();
+
+    rerender(
+      <InvoiceMetadataViewer invoice={{ ...BASE_INVOICE, debtorPrivacy: "partial" }} isFunded={false} />,
+    );
+    const partialRow = screen.getByText("Debtor Address").closest("div");
+    expect(partialRow!.querySelector("button")).toBeNull();
+  });
 });

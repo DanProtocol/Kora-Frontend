@@ -216,6 +216,7 @@
     },
     "shareFilters": "Compartilhar Filtros",
     "shareFiltersCopied": "Link do filtro copiado para a área de transferência",
+    "shareFiltersCopyFailed": "Não foi possível copiar o link do filtro",
     "exportCsv": "Exportar CSV",
     "exportCsvAria": "Exportar os resultados ativos do mercado para CSV",
     "searchPlaceholder": "Buscar por devedor, número de fatura ou jurisdição…",
@@ -1367,6 +1368,7 @@
     "showingResults": "Mostrando {shown} de {total}",
     "savedContacts": "Contatos salvos",
     "addressCopied": "Endereço copiado para a área de transferência",
+    "addressCopyFailed": "Não foi possível copiar o endereço",
     "copyAddress": "Copiar endereço",
     "select": "Selecionar",
     "selectContact": "Selecionar {label}",
@@ -1676,7 +1678,9 @@
     "copyAriaLabel": "Copiar",
     "copiedAriaLabel": "Copiado",
     "copyTooltip": "Copiar",
-    "copiedTooltip": "Copiado!"
+    "copiedTooltip": "Copiado!",
+    "copyErrorAriaLabel": "Falha ao copiar",
+    "copyErrorTooltip": "Falha ao copiar"
   },
   "contractEvents": {
     "invoiceFunded": "Fatura Financiada",

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useQuery,
   useInfiniteQuery,
   useMutation,
   useQueryClient,
+  type InfiniteData,
 } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
@@ -22,7 +23,13 @@ import {
   prepareFundInvoice,
   prepareUpdateInvoiceStatus,
 } from "@/services/invoiceService";
-import type { CreateInvoiceFormData, InvoiceStatus, MarketplaceSortKey } from "@/types";
+import type {
+  CreateInvoiceFormData,
+  Invoice,
+  InvoiceStatus,
+  MarketplaceSortKey,
+  PaginatedResponse,
+} from "@/types";
 
 // Re-export marketplace prefetch helpers for existing import sites.
 export {
@@ -114,6 +121,8 @@ export function useInfiniteInvoices(options?: {
   const sortBy = useInvoiceStore((s) => s.sortBy);
   const tuning = useQueryTuning();
 
+  const queryClient = useQueryClient();
+
   // Filter controls (notably the continuous APR range slider) update the store
   // on every change. Keep the UI immediate but debounce the values that build
   // the query key so dragging a filter does not spam the indexer.
@@ -124,8 +133,13 @@ export function useInfiniteInvoices(options?: {
     commitQueryFilters(filters);
   }, [filters, commitQueryFilters]);
 
-  return useInfiniteQuery({
-    queryKey: queryKeys.invoices.infinite(queryFilters, sortBy, pageSize),
+  const infiniteKey = useMemo(
+    () => queryKeys.invoices.infinite(queryFilters, sortBy, pageSize),
+    [queryFilters, sortBy, pageSize]
+  );
+
+  const query = useInfiniteQuery({
+    queryKey: infiniteKey,
     queryFn: ({ pageParam }) =>
       fetchInvoices(
         {
@@ -146,6 +160,128 @@ export function useInfiniteInvoices(options?: {
     gcTime: Math.max(tuning.gcTime, MARKETPLACE_CACHE_GC_TIME_MS),
     meta: { persistOffline: true },
   });
+
+  // Track in-flight prefetch and deduplicate repeated triggers for the same page.
+  const prefetchAbortRef = useRef<AbortController | null>(null);
+  const prefetchedKeyRef = useRef<string | null>(null);
+  const latestRef = useRef({
+    enabled,
+    hasNextPage: query.hasNextPage,
+    isFetchingNextPage: query.isFetchingNextPage,
+    data: query.data,
+    infiniteKey,
+    filters,
+    queryFilters,
+    sortBy,
+    pageSize,
+  });
+
+  latestRef.current = {
+    enabled,
+    hasNextPage: query.hasNextPage,
+    isFetchingNextPage: query.isFetchingNextPage,
+    data: query.data,
+    infiniteKey,
+    filters,
+    queryFilters,
+    sortBy,
+    pageSize,
+  };
+
+  // Abort any in-flight prefetch immediately when query inputs change.
+  useEffect(() => {
+    prefetchAbortRef.current?.abort();
+    prefetchAbortRef.current = null;
+    prefetchedKeyRef.current = null;
+  }, [filters, sortBy, pageSize, enabled]);
+
+  useEffect(
+    () => () => {
+      prefetchAbortRef.current?.abort();
+      prefetchAbortRef.current = null;
+    },
+    []
+  );
+
+  const prefetchNextPage = useCallback(async () => {
+    const current = latestRef.current;
+    if (!current.enabled || !current.hasNextPage || current.isFetchingNextPage) return;
+
+    const pages = current.data?.pages;
+    if (!pages || pages.length === 0) return;
+
+    const lastPage = pages[pages.length - 1];
+    if (!lastPage?.hasMore) return;
+
+    const nextPage = lastPage.page + 1;
+    const dedupKey = `${JSON.stringify(current.infiniteKey)}:${nextPage}`;
+    if (prefetchedKeyRef.current === dedupKey) return;
+
+    prefetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    prefetchAbortRef.current = controller;
+    prefetchedKeyRef.current = dedupKey;
+
+    const targetKey = current.infiniteKey;
+    const rawFiltersAtStart = current.filters;
+    const targetFilters = current.queryFilters;
+    const targetSort = resolveMarketplaceSort(current.sortBy);
+    const targetPageSize = current.pageSize;
+
+    try {
+      const pageData = await fetchInvoices(
+        {
+          categories: targetFilters.categories,
+          jurisdictions: targetFilters.jurisdictions,
+          riskTiers: targetFilters.riskTiers,
+          aprRange: targetFilters.aprRange,
+          activeOnly: targetFilters.activeOnly,
+        },
+        targetSort,
+        nextPage,
+        targetPageSize
+      );
+
+      if (
+        controller.signal.aborted ||
+        prefetchAbortRef.current !== controller ||
+        latestRef.current.filters !== rawFiltersAtStart
+      ) {
+        return;
+      }
+
+      queryClient.setQueryData<InfiniteData<PaginatedResponse<Invoice>, number>>(
+        targetKey,
+        (old) => {
+          if (!old) return old;
+          if (
+            old.pageParams.includes(nextPage) ||
+            old.pages.some((p) => p.page === nextPage)
+          ) {
+            return old;
+          }
+          return {
+            pages: [...old.pages, pageData],
+            pageParams: [...old.pageParams, nextPage],
+          };
+        }
+      );
+    } catch {
+      // Prefetch is best-effort; clear dedup key so a later scroll retry can re-attempt.
+      if (prefetchedKeyRef.current === dedupKey) {
+        prefetchedKeyRef.current = null;
+      }
+    } finally {
+      if (prefetchAbortRef.current === controller) {
+        prefetchAbortRef.current = null;
+      }
+    }
+  }, [queryClient]);
+
+  return {
+    ...query,
+    prefetchNextPage,
+  };
 }
 
 // ─── Detail ───────────────────────────────────────────────────────────────────

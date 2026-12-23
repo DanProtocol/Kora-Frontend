@@ -216,6 +216,7 @@
     },
     "shareFilters": "Share Filters",
     "shareFiltersCopied": "Filter link copied to clipboard",
+    "shareFiltersCopyFailed": "Unable to copy filter link",
     "exportCsv": "Export CSV",
     "exportCsvAria": "Export active marketplace results to CSV",
     "searchPlaceholder": "Search by debtor, invoice number, or jurisdiction…",
@@ -1367,6 +1368,7 @@
     "showingResults": "Showing {shown} of {total}",
     "savedContacts": "Saved contacts",
     "addressCopied": "Address copied to clipboard",
+    "addressCopyFailed": "Unable to copy address",
     "copyAddress": "Copy address",
     "select": "Select",
     "selectContact": "Select {label}",
@@ -1658,7 +1660,9 @@
     "copyAriaLabel": "Copy",
     "copiedAriaLabel": "Copied",
     "copyTooltip": "Copy",
-    "copiedTooltip": "Copied!"
+    "copiedTooltip": "Copied!",
+    "copyErrorAriaLabel": "Failed to copy",
+    "copyErrorTooltip": "Copy failed"
   },
   "contractEvents": {
     "invoiceFunded": "Invoice Funded",

@@ -52,6 +52,7 @@ import {
 import { useFormatters } from "@/hooks/useFormatters";
 import type { Invoice } from "@/types";
 import CountdownTimer from "@/components/ui/CountdownTimer";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { InvoiceStatusBadge } from "@/components/invoice/InvoiceStatusBadge";
 import { RiskScoreGauge } from "@/components/invoice/RiskScoreGauge";
 import { DebtorDisplay } from "@/components/invoice/DebtorDisplay";
@@ -496,9 +497,12 @@ export default function InvoiceDetailClient({ id }: { id: string }) {
                 <CardHeader>
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex flex-col gap-1">
-                      <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
-                        {metadata.invoiceNumber}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                          {metadata.invoiceNumber}
+                        </p>
+                        <CopyButton text={metadata.invoiceNumber} className="h-5 w-5 p-1" />
+                      </div>
                       <DebtorDisplay
                         invoice={invoice}
                         isFunded={isFunded}

@@ -216,6 +216,7 @@
     },
     "shareFilters": "مشاركة الفلاتر",
     "shareFiltersCopied": "تم نسخ رابط الفلتر إلى الحافظة",
+    "shareFiltersCopyFailed": "تعذّر نسخ رابط الفلتر",
     "exportCsv": "تصدير CSV",
     "exportCsvAria": "تصدير نتائج السوق النشطة إلى CSV",
     "searchPlaceholder": "ابحث بالمدين أو رقم الفاتورة أو الجهة القضائية…",
@@ -1367,6 +1368,7 @@
     "showingResults": "عرض {shown} من {total}",
     "savedContacts": "جهات الاتصال المحفوظة",
     "addressCopied": "تم نسخ العنوان إلى الحافظة",
+    "addressCopyFailed": "تعذّر نسخ العنوان",
     "copyAddress": "نسخ العنوان",
     "select": "تحديد",
     "selectContact": "تحديد {label}",
@@ -1676,7 +1678,9 @@
     "copyAriaLabel": "نسخ",
     "copiedAriaLabel": "تم النسخ",
     "copyTooltip": "نسخ",
-    "copiedTooltip": "تم النسخ!"
+    "copiedTooltip": "تم النسخ!",
+    "copyErrorAriaLabel": "تعذّر النسخ",
+    "copyErrorTooltip": "فشل النسخ"
   },
   "contractEvents": {
     "invoiceFunded": "تم تمويل الفاتورة",

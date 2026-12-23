@@ -52,6 +52,7 @@ import {
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useRovingTabIndex } from "@/hooks/useRovingTabIndex";
 import { useLoadMoreFocus } from "@/hooks/useLoadMoreFocus";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { buildRangeSelection, MAX_COMPARISON_INVOICES } from "@/lib/comparison";
 import { StaleDataBadge } from "@/components/layout/StaleDataBadge";
 import { IndexerStaleWatermark } from "@/components/marketplace/IndexerStaleWatermark";
@@ -288,6 +289,8 @@ function MarketplaceContent() {
     pageSize,
     enabled: isUrlHydrated,
   });
+  const { fetchNextPage, prefetchNextPage } = infinite;
+  const { copy: copyFilterLink } = useCopyToClipboard();
 
   const isLoading = infinite.isLoading;
   const dataUpdatedAt = infinite.dataUpdatedAt;
@@ -690,23 +693,41 @@ function MarketplaceContent() {
     </div>
   );
 
-  // Intersection Observer to load next page
+  // Intersection Observers to prefetch ahead of the boundary and load the next page
   useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
     const el = sentinelRef.current ?? document.getElementById("infinite-sentinel");
     if (!el) return;
-    const obs = new IntersectionObserver(
+
+    const prefetchObs = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting && hasNextPage && !isFetchingNextPage) {
-            void infinite.fetchNextPage();
+            void prefetchNextPage();
+          }
+        });
+      },
+      { rootMargin: "800px" }
+    );
+
+    const fetchObs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && hasNextPage && !isFetchingNextPage) {
+            void fetchNextPage();
           }
         });
       },
       { rootMargin: "200px" }
     );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [hasNextPage, isFetchingNextPage, infinite]);
+
+    prefetchObs.observe(el);
+    fetchObs.observe(el);
+    return () => {
+      prefetchObs.disconnect();
+      fetchObs.disconnect();
+    };
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, prefetchNextPage]);
 
   // Return full skeleton block while initializing from URL to avoid flashing default states
   if (!isUrlHydrated) {
@@ -763,8 +784,12 @@ function MarketplaceContent() {
             </button>
             <button
               onClick={() => {
-                navigator.clipboard?.writeText(window.location.href).then(() => {
-                  toast.success(t("shareFiltersCopied"));
+                void copyFilterLink(window.location.href).then((ok) => {
+                  if (ok) {
+                    toast.success(t("shareFiltersCopied"));
+                  } else {
+                    toast.error(t("shareFiltersCopyFailed"));
+                  }
                 });
               }}
               aria-label="Copy marketplace filter link to clipboard"

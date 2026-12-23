@@ -216,6 +216,7 @@
     },
     "shareFilters": "Compartir Filtros",
     "shareFiltersCopied": "Enlace de filtro copiado al portapapeles",
+    "shareFiltersCopyFailed": "No se pudo copiar el enlace de filtro",
     "exportCsv": "Exportar CSV",
     "exportCsvAria": "Exportar los resultados activos del mercado a CSV",
     "searchPlaceholder": "Buscar por deudor, número de factura o jurisdicción…",
@@ -1367,6 +1368,7 @@
     "showingResults": "Mostrando {shown} de {total}",
     "savedContacts": "Contactos guardados",
     "addressCopied": "Dirección copiada al portapapeles",
+    "addressCopyFailed": "No se pudo copiar la dirección",
     "copyAddress": "Copiar dirección",
     "select": "Seleccionar",
     "selectContact": "Seleccionar {label}",
@@ -1676,7 +1678,9 @@
     "copyAriaLabel": "Copiar",
     "copiedAriaLabel": "Copiado",
     "copyTooltip": "Copiar",
-    "copiedTooltip": "¡Copiado!"
+    "copiedTooltip": "¡Copiado!",
+    "copyErrorAriaLabel": "No se pudo copiar",
+    "copyErrorTooltip": "Error al copiar"
   },
   "contractEvents": {
     "invoiceFunded": "Factura Financiada",

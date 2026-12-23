@@ -27,6 +27,14 @@ const PRESETS: { labelKey: string; value: PresetRange }[] = [
   { labelKey: "presets.all", value: "all" },
 ];
 
+function isValidDate(date: Date | null): date is Date {
+  return date !== null && !Number.isNaN(date.getTime());
+}
+
+function formatDateInputValue(date: Date | null): string {
+  return isValidDate(date) ? date.toISOString().split("T")[0] : "";
+}
+
 /**
  * DateRangePicker — preset range chips + optional custom date inputs.
  * Shows a validation error when "from" is after "to" in custom mode.
@@ -34,12 +42,15 @@ const PRESETS: { labelKey: string; value: PresetRange }[] = [
 export function DateRangePicker({ value, customRange, onChange, className }: DateRangePickerProps) {
   const t = useTranslations("analytics");
   const translate = t as unknown as (key: string) => string;
+  const errorId = React.useId();
   const [showCustom, setShowCustom] = React.useState(value === "custom");
   const [from, setFrom] = React.useState(customRange?.from ?? null);
   const [to, setTo] = React.useState(customRange?.to ?? null);
 
+  const hasValidFrom = isValidDate(from);
+  const hasValidTo = isValidDate(to);
   const rangeError =
-    showCustom && from && to && from > to
+    showCustom && hasValidFrom && hasValidTo && from > to
       ? t("validation.invalidRange")
       : null;
 
@@ -49,7 +60,7 @@ export function DateRangePicker({ value, customRange, onChange, className }: Dat
   };
 
   const handleCustomApply = () => {
-    if (from && to && from <= to) {
+    if (hasValidFrom && hasValidTo && from <= to) {
       onChange("custom", { from, to });
     }
   };
@@ -93,30 +104,34 @@ export function DateRangePicker({ value, customRange, onChange, className }: Dat
           <div className="flex items-center gap-2">
             <input
               type="date"
-              value={from ? from.toISOString().split("T")[0] : ""}
+              value={formatDateInputValue(from)}
               onChange={(e) => setFrom(e.target.value ? new Date(e.target.value) : null)}
               className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-200"
               aria-label={t("a11y.fromDate")}
+              aria-invalid={rangeError ? true : undefined}
+              aria-describedby={rangeError ? errorId : undefined}
             />
             <span className="text-xs text-zinc-500">–</span>
             <input
               type="date"
-              value={to ? to.toISOString().split("T")[0] : ""}
+              value={formatDateInputValue(to)}
               onChange={(e) => setTo(e.target.value ? new Date(e.target.value) : null)}
               className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-200"
               aria-label={t("a11y.toDate")}
+              aria-invalid={rangeError ? true : undefined}
+              aria-describedby={rangeError ? errorId : undefined}
             />
             <button
               type="button"
               onClick={handleCustomApply}
-              disabled={!from || !to || !!rangeError}
+              disabled={!hasValidFrom || !hasValidTo || !!rangeError}
               className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground disabled:opacity-40"
             >
               {t("presets.apply")}
             </button>
           </div>
           {rangeError && (
-            <p className="text-xs text-destructive" role="alert">
+            <p id={errorId} className="text-xs text-destructive" role="alert">
               {rangeError}
             </p>
           )}
