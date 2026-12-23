@@ -36,6 +36,11 @@ function choose(file: File) {
   fireEvent.change(screen.getByTestId("preset-import-file"), { target: { files: [file] } });
 }
 
+/** Open the import panel via the toggle button. */
+function openPanel() {
+  fireEvent.click(screen.getByTestId("preset-import-toggle"));
+}
+
 const alertText = async () => (await screen.findByRole("alert")).textContent;
 const saved = () => useInvoiceStore.getState().savedPresets;
 
@@ -100,11 +105,130 @@ describe("PresetImportExport import", () => {
   });
 
   it("applies the same cap to pasted text", async () => {
-    fireEvent.click(screen.getByTestId("preset-import-toggle"));
+    openPanel();
     fireEvent.change(screen.getByTestId("preset-import-paste"), {
       target: { value: "€".repeat(MAX_PRESET_IMPORT_BYTES / 2) },
     });
     fireEvent.click(screen.getByTestId("preset-import-apply"));
     expect(await alertText()).toContain("larger than 64 KiB");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Accessibility tests (issue #1396)
+// ---------------------------------------------------------------------------
+
+describe("PresetImportExport accessibility", () => {
+  beforeEach(() => {
+    useInvoiceStore.setState({ savedPresets: [] });
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PresetImportExport />
+      </NextIntlClientProvider>,
+    );
+  });
+
+  describe("toggle button ARIA", () => {
+    it("has aria-expanded=false and aria-controls pointing at the panel before the panel opens", () => {
+      const toggle = screen.getByTestId("preset-import-toggle");
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(toggle).toHaveAttribute("aria-controls", "preset-import-panel");
+    });
+
+    it("sets aria-expanded=true when the panel is open", () => {
+      const toggle = screen.getByTestId("preset-import-toggle");
+      openPanel();
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("sets aria-expanded back to false when the panel is closed via the toggle", () => {
+      const toggle = screen.getByTestId("preset-import-toggle");
+      openPanel();
+      fireEvent.click(toggle); // close
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("the panel element carries the id referenced by aria-controls", () => {
+      openPanel();
+      expect(document.getElementById("preset-import-panel")).toBeInTheDocument();
+    });
+  });
+
+  describe("textarea label", () => {
+    it("renders an sr-only label associated with the paste textarea", () => {
+      openPanel();
+      // getByLabelText resolves the <label htmlFor> association
+      const textarea = screen.getByLabelText(messages.marketplace.presetImport.pasteLabel);
+      expect(textarea).toBeInTheDocument();
+      expect(textarea).toHaveAttribute("data-testid", "preset-import-paste");
+    });
+
+    it("the label element has the sr-only class", () => {
+      openPanel();
+      const label = document.querySelector("label[for='preset-import-paste-input']");
+      expect(label).toBeInTheDocument();
+      expect(label).toHaveClass("sr-only");
+    });
+  });
+
+  describe("focus management", () => {
+    it("moves focus to the paste textarea when the panel opens", async () => {
+      openPanel();
+      await waitFor(() => {
+        expect(document.activeElement).toBe(screen.getByTestId("preset-import-paste"));
+      });
+    });
+
+    it("returns focus to the toggle button when Escape is pressed inside the panel", async () => {
+      openPanel();
+      await waitFor(() => {
+        expect(document.activeElement).toBe(screen.getByTestId("preset-import-paste"));
+      });
+      const panel = document.getElementById("preset-import-panel")!;
+      fireEvent.keyDown(panel, { key: "Escape" });
+      expect(document.activeElement).toBe(screen.getByTestId("preset-import-toggle"));
+    });
+
+    it("panel is removed from the DOM (not just hidden) after closing", () => {
+      openPanel();
+      expect(document.getElementById("preset-import-panel")).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("preset-import-toggle")); // close
+      expect(document.getElementById("preset-import-panel")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("status announcements", () => {
+    it("uses role=status for a successful file import", async () => {
+      const { file } = fakeFile(artifact.length, async () => artifact);
+      choose(file);
+      const msg = await screen.findByRole("status");
+      expect(msg).toBeInTheDocument();
+      expect(msg.textContent).toContain("Imported");
+    });
+
+    it("uses role=alert for an error so it is announced assertively", async () => {
+      choose(fakeFile(MAX_PRESET_IMPORT_BYTES + 1, async () => artifact).file);
+      const alert = await screen.findByRole("alert");
+      expect(alert).toBeInTheDocument();
+      expect(alert.textContent).toContain("larger than 64 KiB");
+    });
+
+    it("uses role=alert for an empty paste error", async () => {
+      openPanel();
+      fireEvent.click(screen.getByTestId("preset-import-apply")); // paste is empty
+      const alert = await screen.findByRole("alert");
+      expect(alert).toBeInTheDocument();
+    });
+
+    it("uses role=alert when the pasted text is invalid JSON", async () => {
+      openPanel();
+      fireEvent.change(screen.getByTestId("preset-import-paste"), {
+        target: { value: "not-json" },
+      });
+      fireEvent.click(screen.getByTestId("preset-import-apply"));
+      const alert = await screen.findByRole("alert");
+      expect(alert).toBeInTheDocument();
+      expect(alert.textContent).toContain("Invalid JSON");
+    });
   });
 });

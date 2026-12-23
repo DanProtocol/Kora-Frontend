@@ -199,7 +199,9 @@
     "presetImport": {
       "tooLarge": "La importación supera los {max} KiB. Elige un archivo más pequeño o pega menos texto.",
       "empty": "No hay nada que importar. Elige un archivo o pega el JSON de los preajustes exportados.",
-      "unreadable": "No se pudo leer el archivo. Vuelve a seleccionarlo."
+      "unreadable": "No se pudo leer el archivo. Vuelve a seleccionarlo.",
+      "pasteLabel": "Pegar JSON de preajustes",
+      "pastePlaceholder": "Pega el JSON de preajustes exportado y haz clic en \"Aplicar importación\""
     },
     "title": "Mercado de Facturas",
     "subtitle": "Descubriendo oportunidades...",

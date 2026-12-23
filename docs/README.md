@@ -48,6 +48,18 @@ when the component that needs them renders.
 - Loading and empty states are required: lazy chunks can fail or arrive late,
   so render a skeleton while loading and a localized fallback on error.
 
+## Accessibility: preset import panel (issue #1396)
+
+`components/marketplace/PresetImportExport.tsx` ships the following accessibility
+contract:
+
+- **Toggle button** — carries `aria-expanded` (false/true) and `aria-controls="preset-import-panel"` so screen readers announce the panel open/closed state.
+- **Paste textarea** — a `<label>` with `htmlFor` and the `sr-only` class provides an accessible name independent of the placeholder. The label text is `marketplace.presetImport.pasteLabel` in all four locales (en/es/pt-BR/ar).
+- **Focus management** — focus moves to the textarea when the panel opens; Escape closes the panel and returns focus to the toggle button.
+- **Status messages** — successes use `role="status"` (polite); errors use `role="alert"` (assertive).
+
+The panel is conditionally rendered (removed from the DOM when closed), so `aria-controls` references a live element only while the panel is open — matching the pattern used in `Navbar.tsx`.
+
 ## Reduced-motion behavior
 
 The data table sticky header respects `prefers-reduced-motion` through

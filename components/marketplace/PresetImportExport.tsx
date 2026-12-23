@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { downloadBlob } from "@/lib/export";
 import {
@@ -10,11 +10,23 @@ import {
   type PresetImportError,
 } from "@/store/invoiceStore";
 
+/** Stable id linking the toggle button to the import panel via aria-controls. */
+const IMPORT_PANEL_ID = "preset-import-panel";
+
 /**
  * PresetImportExport — portable backup/share controls for saved marketplace
  * filter presets. Export downloads (or copies) a versioned JSON artifact;
  * import strictly validates before merging so bad payloads fail closed. Files
  * over MAX_PRESET_IMPORT_BYTES are rejected before they are read.
+ *
+ * Accessibility contract:
+ * - The paste textarea carries a visible (sr-only) label so screen readers
+ *   identify the field without relying on the placeholder alone.
+ * - The toggle button exposes aria-expanded and aria-controls so the panel
+ *   open/closed state is announced.
+ * - Focus moves to the paste textarea when the panel opens.
+ * - Status messages use role="status"; errors use role="alert".
+ * - Escape closes the panel and returns focus to the toggle button.
  */
 export default function PresetImportExport() {
   const t = useTranslations("marketplace.presetImport");
@@ -22,9 +34,25 @@ export default function PresetImportExport() {
   const importPresets = useInvoiceStore((s) => s.importPresets);
   const presetCount = useInvoiceStore((s) => s.savedPresets.length);
   const fileRef = useRef<HTMLInputElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
   const [paste, setPaste] = useState("");
   const [message, setMessage] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [showImport, setShowImport] = useState(false);
+
+  /** Move focus to the paste field whenever the panel opens. */
+  useEffect(() => {
+    if (showImport) {
+      pasteRef.current?.focus();
+    }
+  }, [showImport]);
+
+  const openPanel = () => setShowImport(true);
+  const closePanel = (returnFocus = false) => {
+    setShowImport(false);
+    if (returnFocus) toggleRef.current?.focus();
+  };
+
 
   const handleExportFile = () => {
     const blob = new Blob([exportPresetsText()], { type: "application/json" });
@@ -104,8 +132,11 @@ export default function PresetImportExport() {
         Copy JSON
       </button>
       <button
+        ref={toggleRef}
         type="button"
-        onClick={() => setShowImport((v) => !v)}
+        onClick={() => (showImport ? closePanel() : openPanel())}
+        aria-expanded={showImport}
+        aria-controls={IMPORT_PANEL_ID}
         className="rounded-md border border-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-900"
         data-testid="preset-import-toggle"
       >
@@ -123,7 +154,13 @@ export default function PresetImportExport() {
         }}
       />
       {showImport && (
-        <div className="w-full space-y-2 rounded-lg border border-zinc-800 p-3">
+        <div
+          id={IMPORT_PANEL_ID}
+          className="w-full space-y-2 rounded-lg border border-zinc-800 p-3"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") closePanel(true);
+          }}
+        >
           <div className="flex gap-2">
             <button
               type="button"
@@ -134,10 +171,18 @@ export default function PresetImportExport() {
               Choose file…
             </button>
           </div>
+          <label
+            htmlFor="preset-import-paste-input"
+            className="sr-only"
+          >
+            {t("pasteLabel")}
+          </label>
           <textarea
+            id="preset-import-paste-input"
+            ref={pasteRef}
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
-            placeholder='Paste exported preset JSON, then click "Apply import"'
+            placeholder={t("pastePlaceholder")}
             rows={3}
             className="w-full rounded-md border border-zinc-800 bg-zinc-950 p-2 font-mono text-xs text-zinc-200"
             data-testid="preset-import-paste"

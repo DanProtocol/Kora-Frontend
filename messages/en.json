@@ -199,7 +199,9 @@
     "presetImport": {
       "tooLarge": "The import is larger than {max} KiB. Choose a smaller file or paste less text.",
       "empty": "Nothing to import. Choose a file or paste exported preset JSON.",
-      "unreadable": "The file could not be read. Try choosing it again."
+      "unreadable": "The file could not be read. Try choosing it again.",
+      "pasteLabel": "Paste preset JSON",
+      "pastePlaceholder": "Paste exported preset JSON, then click \"Apply import\""
     },
     "title": "Invoice Marketplace",
     "subtitle": "Discovering deals...",
