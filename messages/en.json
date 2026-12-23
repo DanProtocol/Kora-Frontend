@@ -1352,6 +1352,24 @@
     "tryAgain": "Try Again",
     "reload": "Reload page"
   },
+  "repaymentTimeline": {
+    "ariaLabel": "Repayment timeline",
+    "progressLabel": "Repayment progress",
+    "milestones": {
+      "funded": "Funded",
+      "maturity": "Maturity",
+      "repaid": "Repaid"
+    },
+    "daysLeft": "{days, plural, one {# day left} other {# days left}}",
+    "today": "Today",
+    "todayWithDate": "Today: {date}",
+    "status": {
+      "completed": "Completed",
+      "awaitingRepayment": "Awaiting repayment",
+      "inProgress": "Active — in progress"
+    },
+    "lifecycleElapsed": "{percent}% of lifecycle elapsed"
+  },
   "common": {
     "loading": "Loading…",
     "connectWallet": "Connect Wallet",

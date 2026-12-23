@@ -1352,6 +1352,24 @@
     "tryAgain": "حاول مجددًا",
     "reload": "إعادة تحميل الصفحة"
   },
+  "repaymentTimeline": {
+    "ariaLabel": "الجدول الزمني للسداد",
+    "progressLabel": "تقدم السداد",
+    "milestones": {
+      "funded": "التمويل",
+      "maturity": "الاستحقاق",
+      "repaid": "السداد"
+    },
+    "daysLeft": "{days, plural, zero {لا أيام متبقية} one {يوم واحد متبقٍ} two {يومان متبقيان} few {# أيام متبقية} many {# يومًا متبقيًا} other {# يوم متبقٍ}}",
+    "today": "اليوم",
+    "todayWithDate": "اليوم: {date}",
+    "status": {
+      "completed": "مكتمل",
+      "awaitingRepayment": "بانتظار السداد",
+      "inProgress": "نشطة — قيد التقدم"
+    },
+    "lifecycleElapsed": "تم انقضاء {percent}% من دورة الحياة"
+  },
   "common": {
     "loading": "جارٍ التحميل…",
     "connectWallet": "ربط المحفظة",

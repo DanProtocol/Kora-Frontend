@@ -1352,6 +1352,24 @@
     "tryAgain": "Tentar Novamente",
     "reload": "Recarregar página"
   },
+  "repaymentTimeline": {
+    "ariaLabel": "Linha do tempo de reembolso",
+    "progressLabel": "Progresso do reembolso",
+    "milestones": {
+      "funded": "Financiada",
+      "maturity": "Vencimento",
+      "repaid": "Reembolsada"
+    },
+    "daysLeft": "{days, plural, one {Resta # dia} other {Restam # dias}}",
+    "today": "Hoje",
+    "todayWithDate": "Hoje: {date}",
+    "status": {
+      "completed": "Concluída",
+      "awaitingRepayment": "Aguardando reembolso",
+      "inProgress": "Ativa — em andamento"
+    },
+    "lifecycleElapsed": "{percent}% do ciclo de vida decorrido"
+  },
   "common": {
     "loading": "Carregando…",
     "connectWallet": "Conectar Carteira",

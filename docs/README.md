@@ -60,6 +60,10 @@ contract:
 
 The panel is conditionally rendered (removed from the DOM when closed), so `aria-controls` references a live element only while the panel is open — matching the pattern used in `Navbar.tsx`.
 
+## RepaymentTimeline localization (issue #1392)
+
+`components/invoice/RepaymentTimeline.tsx` resolves all milestone labels, day-left counts, status badges, progress labels, and the today marker through the top-level `repaymentTimeline` namespace in `en`/`es`/`ar`/`pt-BR`. The progress bar exposes `role="progressbar"` with clamped `aria-valuenow` (0–100), and invalid or inverted dates render safely (`0%`/`100%`) without `NaN` output. `components/invoice/__tests__/RepaymentTimeline.test.tsx` pins funded, in-progress, overdue, repaid, invalid-date, clamping, and localized states with fake timers.
+
 ## Reduced-motion behavior
 
 The data table sticky header respects `prefers-reduced-motion` through

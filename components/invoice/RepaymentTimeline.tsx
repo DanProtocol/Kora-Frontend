@@ -2,6 +2,7 @@
 
 import React from "react";
 import { CheckCircle2, Circle, Clock, TrendingUp } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn, daysUntil } from "@/lib/utils";
 import { useFormatters } from "@/hooks/useFormatters";
 
@@ -41,9 +42,13 @@ function clamp(value: number, min = 0, max = 100): number {
  * percentage between `start` and `end`.
  */
 function calcProgress(start: Date, end: Date, now: Date): number {
-  const total = end.getTime() - start.getTime();
+  const startTime = start.getTime();
+  const endTime = end.getTime();
+  const nowTime = now.getTime();
+  if (![startTime, endTime, nowTime].every(Number.isFinite)) return 0;
+  const total = endTime - startTime;
   if (total <= 0) return 100;
-  const elapsed = now.getTime() - start.getTime();
+  const elapsed = nowTime - startTime;
   return clamp((elapsed / total) * 100);
 }
 
@@ -118,27 +123,35 @@ export function RepaymentTimeline({
   yieldReceived,
   className,
 }: RepaymentTimelineProps) {
+  const t = useTranslations("repaymentTimeline");
   const { formatDate } = useFormatters();
   const now = new Date();
   const startDate = new Date(fundedAt);
   const endDate = new Date(maturityDate);
+  const endValid = Number.isFinite(endDate.getTime());
 
   // Progress percentage for the filled part of the bar (funded → maturity).
-  const progressPct = isRepaid ? 100 : calcProgress(startDate, endDate, now);
+  const rawProgress = isRepaid ? 100 : calcProgress(startDate, endDate, now);
+  const progressPct = clamp(Number.isFinite(rawProgress) ? rawProgress : 0);
+  const roundedPct = Math.round(progressPct);
 
   // Days remaining label shown beneath the maturity milestone when active.
-  const daysLeft = isRepaid ? 0 : daysUntil(maturityDate);
+  const daysLeft = isRepaid || !endValid ? 0 : daysUntil(maturityDate);
 
   // The displayed date for the repaid milestone.
   const displayRepaidAt = repaidAt ?? maturityDate;
 
   return (
-    <div className={cn("w-full select-none", className)} aria-label="Repayment timeline">
+    <div
+      className={cn("w-full select-none", className)}
+      role="group"
+      aria-label={t("ariaLabel")}
+    >
       {/* ── Milestones row ─────────────────────────────────────────────────── */}
       <div className="relative flex items-end justify-between">
         {/* Left milestone: Funded */}
         <Milestone
-          label="Funded"
+          label={t("milestones.funded")}
           date={fundedAt}
           completed
           icon={<CheckCircle2 className="h-4 w-4" />}
@@ -147,7 +160,7 @@ export function RepaymentTimeline({
 
         {/* Centre milestone: Maturity */}
         <Milestone
-          label="Maturity"
+          label={t("milestones.maturity")}
           date={maturityDate}
           completed={isRepaid || now >= endDate}
           active={!isRepaid && now < endDate && progressPct >= 50}
@@ -161,7 +174,7 @@ export function RepaymentTimeline({
           sub={
             !isRepaid && daysLeft > 0 ? (
               <span className="text-[11px] font-medium text-amber-400">
-                {daysLeft}d left
+                {t("daysLeft", { days: daysLeft })}
               </span>
             ) : null
           }
@@ -170,7 +183,7 @@ export function RepaymentTimeline({
 
         {/* Right milestone: Repaid */}
         <Milestone
-          label="Repaid"
+          label={t("milestones.repaid")}
           date={displayRepaidAt}
           completed={isRepaid}
           icon={
@@ -194,7 +207,14 @@ export function RepaymentTimeline({
       {/* ── Progress bar ───────────────────────────────────────────────────── */}
       <div className="relative mt-3 flex items-center">
         {/* Track background */}
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-full bg-border"
+          role="progressbar"
+          aria-label={t("progressLabel")}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={roundedPct}
+        >
           {/* Filled portion */}
           <div
             className={cn(
@@ -221,13 +241,13 @@ export function RepaymentTimeline({
           <div
             className="absolute -top-1.5 z-10 flex flex-col items-center"
             style={{ left: `calc(${progressPct}% - 7px)` }}
-            aria-label={`Today: ${formatDate(now.toISOString())}`}
+            aria-label={t("todayWithDate", { date: formatDate(now.toISOString()) })}
           >
             {/* Thumb */}
             <div className="h-4 w-3.5 rounded-sm bg-primary shadow-[0_0_8px_rgba(99,102,241,0.6)] ring-1 ring-primary/40" />
             {/* Tick label */}
             <span className="mt-1 whitespace-nowrap rounded bg-primary/10 px-1 py-0.5 text-[10px] font-medium text-primary ring-1 ring-primary/20">
-              Today
+              {t("today")}
             </span>
           </div>
         )}
@@ -251,12 +271,16 @@ export function RepaymentTimeline({
               isRepaid ? "bg-emerald-400" : now >= endDate ? "bg-amber-400" : "bg-primary",
             )}
           />
-          {isRepaid ? "Completed" : now >= endDate ? "Awaiting repayment" : "Active — in progress"}
+          {isRepaid
+            ? t("status.completed")
+            : now >= endDate
+            ? t("status.awaitingRepayment")
+            : t("status.inProgress")}
         </span>
 
         {!isRepaid && (
           <span className="text-xs text-muted-foreground">
-            {Math.round(progressPct)}% of lifecycle elapsed
+            {t("lifecycleElapsed", { percent: roundedPct })}
           </span>
         )}
       </div>
