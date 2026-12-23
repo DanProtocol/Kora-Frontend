@@ -67,7 +67,7 @@ Reusable building blocks live under `components/ui/`. Every file in that folder 
 | `Button` | `button.tsx` | Primary CTA, secondary, ghost, danger variants with loading spinner, `asChild`, and `iconLabel` a11y support. | Any clickable action. Use `isLoading` for async submits; `iconLabel` for icon-only buttons. |
 | `Input` | `input.tsx` | Text input with label, error, hint, and size variants. | Single-line text entry (debtor name, invoice number, search). |
 | `Textarea` | `textarea.tsx` | Multi-line text with auto-resize, label, error, hint. | Description/memo, incident notes, long-form entry. |
-| `NumberInput` | `number-input.tsx` | Numeric input with steppers, min/max, currency formatting. | Amount fields (invoice amount, min investment, funding amount). |
+| `NumberInput` | `number-input.tsx` | Numeric input with steppers, min/max clamping, currency formatting, localized stepper labels (`ui.numberInput.increment` / `ui.numberInput.decrement`), and `aria-valuemin` / `aria-valuemax` when `min` / `max` are given. | Amount fields (invoice amount, min investment, funding amount). |
 | `Select` | `select.tsx` | Custom select with grouped options, search, and Radix popover. | Jurisdiction, category, risk tier, status filters. |
 | `DatePicker` | `date-picker.tsx` | Calendar popover (Radix Popover + date-fns), min/max clamping, keyboard nav, hidden `input` for `react-hook-form`. | Due date, listing expiry, any date field. |
 | `FileInput` | `file-input.tsx` | Drag-and-drop file dropzone with validation and preview. | Invoice PDF upload in the mint wizard. |

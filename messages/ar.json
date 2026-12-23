@@ -705,7 +705,20 @@
   },
   "investorDashboard": {
     "positionReport": {
-      "printFailed": "تعذّر فتح نافذة الطباعة. جرّب متصفحًا آخر."
+      "printFailed": "تعذّر فتح نافذة الطباعة. جرّب متصفحًا آخر.",
+      "exportPdf": "تصدير بصيغة PDF",
+      "exportPdfLabel": "تصدير تفاصيل المركز بصيغة PDF",
+      "loadingLabel": "جارٍ تحميل تفاصيل المركز",
+      "investedAmount": "المبلغ المستثمر",
+      "expectedReturn": "العائد المتوقع",
+      "roi": "العائد على الاستثمار",
+      "status": "الحالة",
+      "investmentDate": "تاريخ الاستثمار",
+      "maturityDate": "تاريخ الاستحقاق",
+      "debtor": "المدين",
+      "amount": "المبلغ",
+      "apr": "معدل الفائدة السنوي",
+      "yieldEarned": "العائد المحقق"
     },
     "title": "لوحة المستثمر",
     "subtitle": "تتبع محفظة تمويل فواتيرك",
@@ -1933,6 +1946,10 @@
     }
   },
   "ui": {
+    "numberInput": {
+      "increment": "زيادة القيمة",
+      "decrement": "إنقاص القيمة"
+    },
     "select": {
       "loading": "جارٍ تحميل الخيارات…",
       "optionsLoaded": "{count, plural, =0 {لا توجد خيارات متاحة} one {خيار واحد متاح} two {خياران متاحان} few {# خيارات متاحة} many {# خيارًا متاحًا} other {# خيار متاح}}",

@@ -705,7 +705,20 @@
   },
   "investorDashboard": {
     "positionReport": {
-      "printFailed": "Couldn't open the print dialog. Try another browser."
+      "printFailed": "Couldn't open the print dialog. Try another browser.",
+      "exportPdf": "Export as PDF",
+      "exportPdfLabel": "Export position details as PDF",
+      "loadingLabel": "Loading position details",
+      "investedAmount": "Invested Amount",
+      "expectedReturn": "Expected Return",
+      "roi": "ROI",
+      "status": "Status",
+      "investmentDate": "Investment Date",
+      "maturityDate": "Maturity Date",
+      "debtor": "Debtor",
+      "amount": "Amount",
+      "apr": "APR",
+      "yieldEarned": "Yield Earned"
     },
     "title": "Investor Dashboard",
     "subtitle": "Track your invoice financing portfolio",
@@ -1933,6 +1946,10 @@
     }
   },
   "ui": {
+    "numberInput": {
+      "increment": "Increment value",
+      "decrement": "Decrement value"
+    },
     "select": {
       "loading": "Loading options…",
       "optionsLoaded": "{count, plural, =0 {No options available} one {# option available} other {# options available}}",
