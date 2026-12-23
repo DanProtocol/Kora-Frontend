@@ -59,6 +59,17 @@ applies. No new copy is introduced by this behavior. See
 
 ## Behavior notes
 
+### Analytics controls contract
+
+`components/analytics/AnalyticsControls.tsx` owns the analytics page's
+range/export/reset controls. Its behavioral contract is pinned by
+`__tests__/analytics-controls.test.tsx`: every control routes clicks to its own
+callback, omitted handlers omit the control, `isLoading` disables every control
+and suppresses callbacks, `isGeneratingDigest` swaps the digest button to its
+generating state, and all accessible names come from the `analytics.a11y`
+translation catalogue rather than inline literals. Regressions in that wiring
+fail the suite instead of silently breaking the analytics page.
+
 ### Maturity reminder quiet hours
 
 Maturity reminders respect a per-user quiet-hours window stored in
