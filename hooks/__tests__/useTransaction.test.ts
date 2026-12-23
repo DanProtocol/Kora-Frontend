@@ -765,3 +765,87 @@ describe("Offline XDR enqueue", () => {
     expect(mockEnqueueSignedXdr).not.toHaveBeenCalled();
   });
 });
+
+describe("PROVIDER_SIGNING_CONFIGS — i18n message keys", () => {
+  const { PROVIDER_SIGNING_CONFIGS, getProviderSigningConfig } = await import("../useTransaction");
+
+  describe("config structure", () => {
+    it("has messageKey and tipsKey properties instead of hardcoded text", () => {
+      expect(PROVIDER_SIGNING_CONFIGS.ledger).toHaveProperty("messageKey");
+      expect(PROVIDER_SIGNING_CONFIGS.ledger).toHaveProperty("tipsKey");
+      expect(PROVIDER_SIGNING_CONFIGS.ledger.messageKey).toBe("signingGuide.ledger.title");
+      expect(PROVIDER_SIGNING_CONFIGS.ledger.tipsKey).toBe("signingGuide.ledger.tips");
+    });
+
+    it("maintains timeoutMs values", () => {
+      expect(PROVIDER_SIGNING_CONFIGS.ledger.timeoutMs).toBe(120_000);
+      expect(PROVIDER_SIGNING_CONFIGS.lobstr.timeoutMs).toBe(90_000);
+      expect(PROVIDER_SIGNING_CONFIGS.freighter.timeoutMs).toBe(60_000);
+    });
+
+    it("categorizes providers correctly", () => {
+      expect(PROVIDER_SIGNING_CONFIGS.ledger.category).toBe("hardware");
+      expect(PROVIDER_SIGNING_CONFIGS.lobstr.category).toBe("mobile");
+      expect(PROVIDER_SIGNING_CONFIGS.freighter.category).toBe("extension");
+      expect(PROVIDER_SIGNING_CONFIGS.xbull.category).toBe("extension");
+      expect(PROVIDER_SIGNING_CONFIGS.albedo.category).toBe("extension");
+      expect(PROVIDER_SIGNING_CONFIGS.default.category).toBe("default");
+    });
+  });
+
+  describe("getProviderSigningConfig", () => {
+    it("returns ledger config for Ledger provider names", () => {
+      expect(getProviderSigningConfig("ledger")).toBe(PROVIDER_SIGNING_CONFIGS.ledger);
+      expect(getProviderSigningConfig("LEDGER")).toBe(PROVIDER_SIGNING_CONFIGS.ledger);
+      expect(getProviderSigningConfig("Ledger Device")).toBe(PROVIDER_SIGNING_CONFIGS.ledger);
+    });
+
+    it("returns lobstr config for Lobstr provider names", () => {
+      expect(getProviderSigningConfig("lobstr")).toBe(PROVIDER_SIGNING_CONFIGS.lobstr);
+      expect(getProviderSigningConfig("LOBSTR")).toBe(PROVIDER_SIGNING_CONFIGS.lobstr);
+    });
+
+    it("returns freighter config for Freighter provider names", () => {
+      expect(getProviderSigningConfig("freighter")).toBe(PROVIDER_SIGNING_CONFIGS.freighter);
+      expect(getProviderSigningConfig("FREIGHTER")).toBe(PROVIDER_SIGNING_CONFIGS.freighter);
+    });
+
+    it("returns xbull config for xBull provider names", () => {
+      expect(getProviderSigningConfig("xbull")).toBe(PROVIDER_SIGNING_CONFIGS.xbull);
+      expect(getProviderSigningConfig("XBULL")).toBe(PROVIDER_SIGNING_CONFIGS.xbull);
+    });
+
+    it("returns albedo config for Albedo provider names", () => {
+      expect(getProviderSigningConfig("albedo")).toBe(PROVIDER_SIGNING_CONFIGS.albedo);
+      expect(getProviderSigningConfig("ALBEDO")).toBe(PROVIDER_SIGNING_CONFIGS.albedo);
+    });
+
+    it("returns default config for unknown or null providers", () => {
+      expect(getProviderSigningConfig(null)).toBe(PROVIDER_SIGNING_CONFIGS.default);
+      expect(getProviderSigningConfig(undefined)).toBe(PROVIDER_SIGNING_CONFIGS.default);
+      expect(getProviderSigningConfig("unknown-provider")).toBe(PROVIDER_SIGNING_CONFIGS.default);
+    });
+
+    it("does not return hardcoded English strings — only i18n keys", () => {
+      const allConfigs = Object.values(PROVIDER_SIGNING_CONFIGS);
+      allConfigs.forEach((config) => {
+        expect(config.messageKey).toMatch(/^signingGuide\.\w+\.title$/);
+        expect(config.tipsKey).toMatch(/^signingGuide\.\w+\.tips$/);
+        // Ensure no old hardcoded text properties
+        expect(config).not.toHaveProperty("providerName");
+        expect(config).not.toHaveProperty("tips");
+      });
+    });
+  });
+
+  describe("i18n resolution patterns", () => {
+    it("all signingGuide keys follow consistent naming", () => {
+      const keys = ["ledger", "lobstr", "freighter", "xbull", "albedo", "default"];
+      keys.forEach((key) => {
+        const config = PROVIDER_SIGNING_CONFIGS[key];
+        expect(config.messageKey).toBe(`signingGuide.${key}.title`);
+        expect(config.tipsKey).toBe(`signingGuide.${key}.tips`);
+      });
+    });
+  });
+});

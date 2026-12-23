@@ -140,7 +140,69 @@
     "dismiss": "Dismiss",
     "cancelSigningSafely": "Cancel signing safely",
     "addExtraTime": "Add extra time for slow wallet",
-    "cancelTransactionSigningSafely": "Cancel transaction signing safely"
+    "cancelTransactionSigningSafely": "Cancel transaction signing safely",
+    "signingGuide": {
+      "ledger": {
+        "title": "Hardware Wallet (Ledger)",
+        "tips": [
+          "Ensure Ledger device is unlocked and connected via USB/Bluetooth",
+          "Open the Stellar app on your Ledger device",
+          "Ensure 'Blind Signing' / 'Hash Signing' is enabled in Stellar app settings",
+          "Review transaction parameters and approve on device screen"
+        ]
+      },
+      "lobstr": {
+        "title": "Lobstr Mobile Wallet",
+        "tips": [
+          "Open the Lobstr app on your mobile device",
+          "Check push notifications or scan the signing QR code",
+          "Approve the signature request before the timeout window expires"
+        ]
+      },
+      "freighter": {
+        "title": "Freighter Wallet",
+        "tips": [
+          "Check browser toolbar for the Freighter popup window",
+          "Unlock extension if currently locked",
+          "Review transaction details and click Approve"
+        ]
+      },
+      "xbull": {
+        "title": "xBull Wallet",
+        "tips": [
+          "Check for the xBull popup window or tab",
+          "Unlock your vault and select the active account",
+          "Approve the transaction signature request"
+        ]
+      },
+      "albedo": {
+        "title": "Albedo",
+        "tips": [
+          "Confirm the signature in the Albedo browser popup window",
+          "Review transaction parameters and approve"
+        ]
+      },
+      "default": {
+        "title": "Stellar Wallet",
+        "tips": [
+          "Check your wallet extension or mobile app window",
+          "Review transaction details before approving",
+          "Keep this window open during signing"
+        ]
+      }
+    }
+  },
+  "ui": {
+    "countdown": {
+      "day_one": "{days} day",
+      "day_other": "{days} days",
+      "hour_one": "{hours} hour",
+      "hour_other": "{hours} hours",
+      "minute_one": "{minutes} minute",
+      "minute_other": "{minutes} minutes",
+      "expiresToday": "Expires today",
+      "expired": "Expired"
+    }
   },
   "landing": {
     "headline": "Invoice Financing, On-Chain",

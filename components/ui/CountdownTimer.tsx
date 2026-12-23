@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import useCountdown from "@/hooks/useCountdown";
 import { Calendar } from "lucide-react";
 import { exportInvoiceCalendarIcs } from "@/lib/export";
@@ -50,9 +51,13 @@ export function CountdownTimer({
   compact = true,
   invoice,
   showCalendarExport = false,
-  expiredLabel = "Expired",
+  expiredLabel,
 }: Props) {
   const { days, hours, minutes, isExpired, urgency, announce } = useCountdown(targetDate);
+  const t = useTranslations("ui.countdown");
+  
+  // Use provided expiredLabel or fall back to i18n
+  const resolvedExpiredLabel = expiredLabel ?? t("expired");
 
   const labelClass = useMemo(() => {
     switch (urgency) {
@@ -96,7 +101,7 @@ export function CountdownTimer({
         data-state="expired"
         className={`inline-flex items-center gap-2 rounded-full bg-destructive/10 px-3 py-1 text-sm font-semibold text-destructive ${className}`}
       >
-        {expiredLabel}
+        {resolvedExpiredLabel}
       </span>
     );
   }
@@ -106,7 +111,7 @@ export function CountdownTimer({
       // less than 24h
       return (
         <span className={`inline-flex items-center gap-1.5 ${className}`}>
-          <span className={`${labelClass} font-semibold`}>Expires today</span>
+          <span className={`${labelClass} font-semibold`}>{t("expiresToday")}</span>
           {showCalendarExport && (
             <button
               type="button"
@@ -148,15 +153,15 @@ export function CountdownTimer({
     <div className={`flex items-center gap-3 ${className}`}>
       <div className="flex items-baseline gap-1">
         <Digit value={`${days}d`} />
-        <span className="text-sm text-muted-foreground">days</span>
+        <span className="text-sm text-muted-foreground">{t("day_other", { days })}</span>
       </div>
       <div className="flex items-baseline gap-1">
         <Digit value={`${hours}h`} />
-        <span className="text-sm text-muted-foreground">hours</span>
+        <span className="text-sm text-muted-foreground">{t("hour_other", { hours })}</span>
       </div>
       <div className="flex items-baseline gap-1">
         <Digit value={`${minutes}m`} />
-        <span className="text-sm text-muted-foreground">minutes</span>
+        <span className="text-sm text-muted-foreground">{t("minute_other", { minutes })}</span>
       </div>
       {showCalendarExport && (
         <button

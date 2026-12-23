@@ -140,7 +140,69 @@
     "dismiss": "Descartar",
     "cancelSigningSafely": "Cancelar la firma de forma segura",
     "addExtraTime": "Añadir tiempo adicional para una billetera lenta",
-    "cancelTransactionSigningSafely": "Cancelar la firma de la transacción de forma segura"
+    "cancelTransactionSigningSafely": "Cancelar la firma de la transacción de forma segura",
+    "signingGuide": {
+      "ledger": {
+        "title": "Billetera de Hardware (Ledger)",
+        "tips": [
+          "Asegúrate de que el dispositivo Ledger esté desbloqueado y conectado por USB o Bluetooth",
+          "Abre la aplicación Stellar en tu dispositivo Ledger",
+          "Asegúrate de que 'Firma Ciega' / 'Firma de Hash' esté habilitado en la configuración de la aplicación Stellar",
+          "Revisa los parámetros de la transacción y aprueba en la pantalla del dispositivo"
+        ]
+      },
+      "lobstr": {
+        "title": "Billetera Móvil Lobstr",
+        "tips": [
+          "Abre la aplicación Lobstr en tu dispositivo móvil",
+          "Verifica las notificaciones push o escanea el código QR de firma",
+          "Aprueba la solicitud de firma antes de que expire la ventana de tiempo límite"
+        ]
+      },
+      "freighter": {
+        "title": "Billetera Freighter",
+        "tips": [
+          "Verifica la barra de herramientas del navegador para la ventana emergente de Freighter",
+          "Desbloquea la extensión si está actualmente bloqueada",
+          "Revisa los detalles de la transacción y haz clic en Aprobar"
+        ]
+      },
+      "xbull": {
+        "title": "Billetera xBull",
+        "tips": [
+          "Verifica la ventana emergente o pestaña de xBull",
+          "Desbloquea tu bóveda y selecciona la cuenta activa",
+          "Aprueba la solicitud de firma de la transacción"
+        ]
+      },
+      "albedo": {
+        "title": "Albedo",
+        "tips": [
+          "Confirma la firma en la ventana emergente del navegador de Albedo",
+          "Revisa los parámetros de la transacción y aprueba"
+        ]
+      },
+      "default": {
+        "title": "Billetera Stellar",
+        "tips": [
+          "Verifica la ventana de tu extensión o aplicación móvil de billetera",
+          "Revisa los detalles de la transacción antes de aprobar",
+          "Mantén esta ventana abierta durante la firma"
+        ]
+      }
+    }
+  },
+  "ui": {
+    "countdown": {
+      "day_one": "{days} día",
+      "day_other": "{days} días",
+      "hour_one": "{hours} hora",
+      "hour_other": "{hours} horas",
+      "minute_one": "{minutes} minuto",
+      "minute_other": "{minutes} minutos",
+      "expiresToday": "Vence hoy",
+      "expired": "Vencido"
+    }
   },
   "landing": {
     "headline": "Financiamiento de Facturas, En Cadena",

@@ -190,71 +190,51 @@ function failedSimulationPreview(error: string): SimulationPreview {
 
 export interface ProviderSigningConfig {
   timeoutMs: number;
-  providerName: string;
+  messageKey: string; // Key to retrieve provider name from i18n
   category: "hardware" | "mobile" | "extension" | "default";
-  tips: string[];
+  tipsKey: string; // Key to retrieve tips array from i18n
 }
 
+/**
+ * Static provider configs mapping timeouts and i18n message keys.
+ * Runtime i18n resolution happens in useTransaction() hook via useTranslations().
+ */
 export const PROVIDER_SIGNING_CONFIGS: Record<string, ProviderSigningConfig> = {
   ledger: {
     timeoutMs: 120_000,
-    providerName: "Hardware Wallet (Ledger)",
+    messageKey: "signingGuide.ledger.title",
     category: "hardware",
-    tips: [
-      "Ensure Ledger device is unlocked and connected via USB/Bluetooth",
-      "Open the Stellar app on your Ledger device",
-      "Ensure 'Blind Signing' / 'Hash Signing' is enabled in Stellar app settings",
-      "Review transaction parameters and approve on device screen",
-    ],
+    tipsKey: "signingGuide.ledger.tips",
   },
   lobstr: {
     timeoutMs: 90_000,
-    providerName: "Lobstr Mobile Wallet",
+    messageKey: "signingGuide.lobstr.title",
     category: "mobile",
-    tips: [
-      "Open the Lobstr app on your mobile device",
-      "Check push notifications or scan the signing QR code",
-      "Approve the signature request before the timeout window expires",
-    ],
+    tipsKey: "signingGuide.lobstr.tips",
   },
   freighter: {
     timeoutMs: 60_000,
-    providerName: "Freighter Wallet",
+    messageKey: "signingGuide.freighter.title",
     category: "extension",
-    tips: [
-      "Check browser toolbar for the Freighter popup window",
-      "Unlock extension if currently locked",
-      "Review transaction details and click Approve",
-    ],
+    tipsKey: "signingGuide.freighter.tips",
   },
   xbull: {
     timeoutMs: 60_000,
-    providerName: "xBull Wallet",
+    messageKey: "signingGuide.xbull.title",
     category: "extension",
-    tips: [
-      "Check for the xBull popup window or tab",
-      "Unlock your vault and select the active account",
-      "Approve the transaction signature request",
-    ],
+    tipsKey: "signingGuide.xbull.tips",
   },
   albedo: {
     timeoutMs: 60_000,
-    providerName: "Albedo",
+    messageKey: "signingGuide.albedo.title",
     category: "extension",
-    tips: [
-      "Confirm the signature in the Albedo browser popup window",
-      "Review transaction parameters and approve",
-    ],
+    tipsKey: "signingGuide.albedo.tips",
   },
   default: {
     timeoutMs: 60_000,
-    providerName: "Stellar Wallet",
+    messageKey: "signingGuide.default.title",
     category: "default",
-    tips: [
-      "Check your wallet extension or mobile app window",
-      "Review transaction details before approving",
-      "Keep this window open during signing",
-    ],
+    tipsKey: "signingGuide.default.tips",
   },
 };
 

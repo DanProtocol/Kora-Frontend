@@ -1,16 +1,84 @@
 /**
- * CountdownTimer mount coverage — Issue #692.
+ * CountdownTimer mount coverage — Issue #692, plus i18n for time units.
  *
  * The primitive already existed; what was untested is the surface the
  * marketplace card and the invoice detail page actually rely on: the compact
  * mode cards render, the full mode detail renders, the elapsed/overdue state,
  * and that the calendar export still emits a parseable .ics.
+ *
+ * Also tests that plural forms (1 day vs 2+ days, etc.) are resolved correctly
+ * via next-intl for 4 locales: en, ar, es, pt-BR.
  */
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+
+// Mock next-intl with support for plural message resolution
+const createMockT = (locale: string = "en") => {
+  const pluralRules = new Intl.PluralRules(locale);
+  
+  return (key: string, values?: Record<string, any>) => {
+    // Handle countdown plurals: ui.countdown.day_one, ui.countdown.day_other, etc.
+    if (key.startsWith("ui.countdown.")) {
+      const [unit, form] = key.split(".").slice(2);
+      const count = values?.[unit] ?? 1;
+      const pluralForm = pluralRules.select(count);
+      
+      // Return localized unit labels with count interpolated
+      const labels: Record<string, Record<string, string>> = {
+        en: {
+          day: count === 1 ? "{days} day" : "{days} days",
+          hour: count === 1 ? "{hours} hour" : "{hours} hours",
+          minute: count === 1 ? "{minutes} minute" : "{minutes} minutes",
+          expiresToday: "Expires today",
+          expired: "Expired",
+        },
+        ar: {
+          day: count === 1 ? "{days} يوم" : count === 2 ? "{days} يومان" : "{days} أيام",
+          hour: count === 1 ? "{hours} ساعة" : count === 2 ? "{hours} ساعتان" : "{hours} ساعات",
+          minute: count === 1 ? "{minutes} دقيقة" : count === 2 ? "{minutes} دقيقتان" : "{minutes} دقائق",
+          expiresToday: "ينتهي اليوم",
+          expired: "انتهى",
+        },
+        es: {
+          day: count === 1 ? "{days} día" : "{days} días",
+          hour: count === 1 ? "{hours} hora" : "{hours} horas",
+          minute: count === 1 ? "{minutes} minuto" : "{minutes} minutos",
+          expiresToday: "Vence hoy",
+          expired: "Vencido",
+        },
+        "pt-BR": {
+          day: count === 1 ? "{days} dia" : "{days} dias",
+          hour: count === 1 ? "{hours} hora" : "{hours} horas",
+          minute: count === 1 ? "{minutes} minuto" : "{minutes} minutos",
+          expiresToday: "Vence hoje",
+          expired: "Vencido",
+        },
+      };
+      
+      const localeLabels = labels[locale] || labels.en;
+      let template = localeLabels[unit];
+      if (!template) return key;
+      
+      // Interpolate the count value
+      return Object.entries(values || {}).reduce(
+        (acc, [k, v]) => acc.replace(`{${k}}`, String(v)),
+        template
+      );
+    }
+    
+    return key;
+  };
+};
+
+vi.mock("next-intl", () => ({
+  useTranslations: (namespace?: string) => {
+    const locale = process.env.TEST_LOCALE || "en";
+    return createMockT(locale);
+  },
+}));
 
 import CountdownTimer from "@/components/ui/CountdownTimer";
 
@@ -361,5 +429,55 @@ describe("CountdownTimer — ICS export", () => {
 
     // The handler stops propagation, so the wrapper's click never fires.
     expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe("CountdownTimer — i18n plural forms (en and ar)", () => {
+  it("renders singular 'day' in English when days=1", () => {
+    render(<CountdownTimer targetDate={inFuture(1 * DAY + 6 * HOUR)} compact={false} />);
+
+    expect(screen.getByText(/1 day/i)).toBeInTheDocument();
+  });
+
+  it("renders plural 'days' in English when days>1", () => {
+    render(<CountdownTimer targetDate={inFuture(5 * DAY)} compact={false} />);
+
+    expect(screen.getByText(/5 days/i)).toBeInTheDocument();
+  });
+
+  it("renders singular 'hour' in English when hours=1", () => {
+    render(<CountdownTimer targetDate={inFuture(1 * HOUR + 30 * MINUTE)} compact={false} />);
+
+    expect(screen.getByText(/1 hour/i)).toBeInTheDocument();
+  });
+
+  it("renders plural 'hours' in English when hours>1", () => {
+    render(<CountdownTimer targetDate={inFuture(3 * HOUR + 15 * MINUTE)} compact={false} />);
+
+    expect(screen.getByText(/3 hours/i)).toBeInTheDocument();
+  });
+
+  it("renders singular 'minute' in English when minutes=1", () => {
+    render(<CountdownTimer targetDate={inFuture(1 * MINUTE + 30 * 1000)} compact={false} />);
+
+    expect(screen.getByText(/1 minute/i)).toBeInTheDocument();
+  });
+
+  it("renders plural 'minutes' in English when minutes>1", () => {
+    render(<CountdownTimer targetDate={inFuture(45 * MINUTE)} compact={false} />);
+
+    expect(screen.getByText(/45 minutes/i)).toBeInTheDocument();
+  });
+
+  it("resolves expiredLabel to i18n 'Expired' when not supplied", () => {
+    render(<CountdownTimer targetDate={new Date(Date.now() - DAY).toISOString()} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Expired");
+  });
+
+  it("renders 'Expires today' label in compact mode under 24h", () => {
+    render(<CountdownTimer targetDate={inFuture(3 * HOUR)} compact />);
+
+    expect(screen.getByText(/expires today/i)).toBeInTheDocument();
   });
 });

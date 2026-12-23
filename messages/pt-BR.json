@@ -140,7 +140,69 @@
     "dismiss": "Fechar",
     "cancelSigningSafely": "Cancelar assinatura com segurança",
     "addExtraTime": "Adicionar tempo extra para uma carteira lenta",
-    "cancelTransactionSigningSafely": "Cancelar a assinatura da transação com segurança"
+    "cancelTransactionSigningSafely": "Cancelar a assinatura da transação com segurança",
+    "signingGuide": {
+      "ledger": {
+        "title": "Carteira de Hardware (Ledger)",
+        "tips": [
+          "Certifique-se de que o dispositivo Ledger está desbloqueado e conectado via USB/Bluetooth",
+          "Abra o aplicativo Stellar no seu dispositivo Ledger",
+          "Certifique-se de que 'Assinatura Cega' / 'Assinatura de Hash' está habilitado nas configurações do aplicativo Stellar",
+          "Revise os parâmetros da transação e aprove na tela do dispositivo"
+        ]
+      },
+      "lobstr": {
+        "title": "Carteira Móvel Lobstr",
+        "tips": [
+          "Abra o aplicativo Lobstr no seu dispositivo móvel",
+          "Verifique as notificações push ou digitalize o código QR de assinatura",
+          "Aprove a solicitação de assinatura antes que a janela de tempo limite expire"
+        ]
+      },
+      "freighter": {
+        "title": "Carteira Freighter",
+        "tips": [
+          "Verifique a barra de ferramentas do navegador para a janela pop-up do Freighter",
+          "Desbloqueie a extensão se ela estiver bloqueada",
+          "Revise os detalhes da transação e clique em Aprovar"
+        ]
+      },
+      "xbull": {
+        "title": "Carteira xBull",
+        "tips": [
+          "Verifique a janela pop-up ou aba do xBull",
+          "Desbloqueie seu cofre e selecione a conta ativa",
+          "Aprove a solicitação de assinatura da transação"
+        ]
+      },
+      "albedo": {
+        "title": "Albedo",
+        "tips": [
+          "Confirme a assinatura na janela pop-up do navegador Albedo",
+          "Revise os parâmetros da transação e aprove"
+        ]
+      },
+      "default": {
+        "title": "Carteira Stellar",
+        "tips": [
+          "Verifique a janela de extensão ou aplicativo móvel da sua carteira",
+          "Revise os detalhes da transação antes de aprovar",
+          "Mantenha esta janela aberta durante a assinatura"
+        ]
+      }
+    }
+  },
+  "ui": {
+    "countdown": {
+      "day_one": "{days} dia",
+      "day_other": "{days} dias",
+      "hour_one": "{hours} hora",
+      "hour_other": "{hours} horas",
+      "minute_one": "{minutes} minuto",
+      "minute_other": "{minutes} minutos",
+      "expiresToday": "Vence hoje",
+      "expired": "Vencido"
+    }
   },
   "landing": {
     "headline": "Financiamento de Faturas, On-Chain",
