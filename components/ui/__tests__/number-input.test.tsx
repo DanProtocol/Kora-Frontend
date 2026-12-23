@@ -207,4 +207,47 @@ describe("NumberInput — stepper and ARIA attributes", () => {
 
     expect(screen.getByLabelText("Amount")).toHaveAttribute("aria-invalid", "false");
   });
+
+  it("links the hint through aria-describedby when there is no error", () => {
+    renderWithLocale(<NumberInput label="Amount" hint="Minimum 100 USDC" />);
+
+    const input = screen.getByLabelText("Amount");
+    expect(input).toHaveAccessibleDescription("Minimum 100 USDC");
+    expect(input).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("keeps caller aria-describedby alongside error and hint descriptions", () => {
+    renderWithLocale(
+      <>
+        <span id="external-help">Extra help</span>
+        <NumberInput
+          label="Amount"
+          error="Amount is required"
+          aria-describedby="external-help"
+        />
+      </>
+    );
+
+    const input = screen.getByLabelText("Amount");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAttribute(
+      "aria-describedby",
+      "amount-error external-help"
+    );
+    expect(input).toHaveAccessibleDescription("Amount is required Extra help");
+  });
+
+  it("does not reference the hint id when an error replaces the hint", () => {
+    renderWithLocale(
+      <NumberInput
+        label="Amount"
+        hint="Minimum 100 USDC"
+        error="Amount is required"
+      />
+    );
+
+    const input = screen.getByLabelText("Amount");
+    expect(input).toHaveAttribute("aria-describedby", "amount-error");
+    expect(input).not.toHaveAccessibleDescription("Minimum 100 USDC");
+  });
 });

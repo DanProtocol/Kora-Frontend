@@ -48,6 +48,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
       min,
       max,
       step,
+      "aria-describedby": ariaDescribedByProp,
       ...props
     },
     ref
@@ -124,8 +125,8 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
 
     const ariaDescribedBy = [
       error ? errorId : null,
-      hint ? hintId : null,
-      props["aria-describedby"],
+      hint && !error ? hintId : null,
+      ariaDescribedByProp,
     ]
       .filter(Boolean)
       .join(" ");
