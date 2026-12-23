@@ -43,6 +43,50 @@ interface PositionListingState {
   getListingsByInvoiceToken: (tokenId: string) => PositionListingMeta[];
 }
 
+export const MAX_POSITION_LISTINGS = 200;
+
+export function isValidPositionListingMeta(value: unknown): value is PositionListingMeta {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.positionId === "string" &&
+    v.positionId.length > 0 &&
+    typeof v.invoiceId === "string" &&
+    typeof v.seller === "string" &&
+    typeof v.price === "number" &&
+    Number.isFinite(v.price) &&
+    typeof v.listed === "boolean" &&
+    typeof v.listedAt === "string" &&
+    (v.repaymentDate === undefined || typeof v.repaymentDate === "string") &&
+    (v.invoiceTokenId === undefined || typeof v.invoiceTokenId === "string") &&
+    (v.ownershipConfirmed === undefined || typeof v.ownershipConfirmed === "boolean") &&
+    (v.ownershipCheckedAt === undefined || typeof v.ownershipCheckedAt === "string")
+  );
+}
+
+export function migratePositionListingState(
+  persisted: unknown,
+  version: number
+): Pick<PositionListingState, "listings"> {
+  if (version > 1 || !persisted || typeof persisted !== "object") return { listings: {} };
+  const s = persisted as Record<string, unknown>;
+  const rawListings = s.listings;
+  if (!rawListings || typeof rawListings !== "object" || Array.isArray(rawListings)) {
+    return { listings: {} };
+  }
+
+  const entries = Object.entries(rawListings as Record<string, unknown>)
+    .filter(([, v]) => isValidPositionListingMeta(v))
+    .slice(0, MAX_POSITION_LISTINGS) as Array<[string, PositionListingMeta]>;
+
+  const listings: Record<string, PositionListingMeta> = {};
+  for (const [key, value] of entries) {
+    // Keep key stable but ensure it matches the listing identity.
+    listings[key] = value;
+  }
+  return { listings };
+}
+
 export const usePositionListingStore = create<PositionListingState>()(
   persist(
     (set, get) => ({
@@ -131,6 +175,9 @@ export const usePositionListingStore = create<PositionListingState>()(
     {
       name: "kora-position-listings",
       storage: createPersistentJSONStorage(),
+      version: 1,
+      migrate: (persisted, version) => migratePositionListingState(persisted, version),
+      partialize: (state) => ({ listings: state.listings }),
     }
   )
 );

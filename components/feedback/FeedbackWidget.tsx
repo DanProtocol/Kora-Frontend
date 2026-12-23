@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useWalletStore } from "@/store/walletStore";
+import { getCsrfToken } from "@/lib/csrfClient";
 
 // ── Schema ────────────────────────────────────────────────────────────────────
 // Validation messages are i18n keys resolved against the `feedback` namespace.
@@ -135,9 +136,13 @@ export function FeedbackWidget() {
           },
         };
 
+        const csrfToken = await getCsrfToken();
         const res = await fetch("/api/feedback", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-kora-csrf": csrfToken,
+          },
           body: JSON.stringify(payload),
         });
 

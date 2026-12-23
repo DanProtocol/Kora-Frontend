@@ -44,14 +44,35 @@ const EVENT_TYPES: KoraEventType[] = [
 
 // ─── Cache invalidation ───────────────────────────────────────────────────────
 
+let _invoicesRef: Invoice[] | null = null;
+let _invoiceByTokenIdIndex: Map<string, Invoice> | null = null;
+
+function getMemoizedInvoiceByTokenId(invoices: Invoice[], tokenId: string): Invoice | undefined {
+  if (invoices !== _invoicesRef) {
+    _invoicesRef = invoices;
+    _invoiceByTokenIdIndex = new Map(invoices.map((invoice) => [invoice.tokenId, invoice]));
+  }
+  return _invoiceByTokenIdIndex?.get(tokenId);
+}
+
+/** @internal exported for tests */
+export function resolveInvoiceForEvent(
+  tokenId: string,
+  state: { invoicesByTokenId: Record<string, Invoice>; invoices: Invoice[] }
+): Invoice | undefined {
+  const direct = state.invoicesByTokenId[tokenId];
+  if (direct) return direct;
+  if (!tokenId) return undefined;
+  return getMemoizedInvoiceByTokenId(state.invoices, tokenId);
+}
+
 export function invalidateCachesForEvent(
   event: ContractEvent,
   queryClient: ReturnType<typeof useQueryClient>,
   updateInvoiceFunding: (id: string, newAmount: number) => void
 ) {
-  const { invoicesByTokenId } = useInvoiceStore.getState();
-  const invoice = Object.values(invoicesByTokenId).find(i => i.tokenId === event.tokenId) ||
-    useInvoiceStore.getState().invoices.find(i => i.tokenId === event.tokenId);
+  const state = useInvoiceStore.getState();
+  const invoice = resolveInvoiceForEvent(event.tokenId, state);
 
   if (!invoice) {
     // Fallback to invalidation if we don't have the invoice in store

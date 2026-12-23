@@ -132,7 +132,82 @@ interface TransactionStore {
 
 // 💾 Defaults ──────────────────────────────────────────────────────────
 
-const MAX_HISTORY = 200; // cap to avoid unbounded localStorage growth
+export const MAX_HISTORY = 200; // cap to avoid unbounded localStorage growth
+
+export const TX_TYPES: TxType[] = ["mint", "fund", "repay", "claim", "transfer", "escrow_fund", "escrow_transfer"];
+export const TX_STATUSES: TxStatus[] = ["confirmed", "failed"];
+
+export function isValidTxRecord(value: unknown): value is TxRecord {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.hash === "string" &&
+    v.hash.length > 0 &&
+    typeof v.type === "string" &&
+    (TX_TYPES as string[]).includes(v.type) &&
+    typeof v.status === "string" &&
+    (TX_STATUSES as string[]).includes(v.status) &&
+    typeof v.timestamp === "string" &&
+    (v.invoiceId === undefined || typeof v.invoiceId === "string") &&
+    (v.invoiceNumber === undefined || typeof v.invoiceNumber === "string") &&
+    (v.amount === undefined || (typeof v.amount === "number" && Number.isFinite(v.amount))) &&
+    (v.currency === undefined || typeof v.currency === "string") &&
+    (v.description === undefined || typeof v.description === "string") &&
+    (v.cancelReason === undefined || typeof v.cancelReason === "string") &&
+    (v.cancelNotes === undefined || typeof v.cancelNotes === "string")
+  );
+}
+
+function isValidSignatureRecovery(value: unknown): value is SignatureRecovery {
+  if (value === null) return true;
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.unsignedXdr === "string" &&
+    typeof v.reason === "string" &&
+    (v.detail === undefined || typeof v.detail === "string") &&
+    typeof v.createdAt === "number" &&
+    Number.isFinite(v.createdAt)
+  );
+}
+
+export function migrateTransactionState(persisted: unknown, version: number): Pick<TransactionStore, "transactions" | "escrowState" | "signatureRecovery"> {
+  const base = {
+    transactions: [] as TxRecord[],
+    escrowState: { ...DEFAULT_ESCROW_STATE },
+    signatureRecovery: null as SignatureRecovery | null,
+  };
+  if (version > 1) return base;
+  if (!persisted || typeof persisted !== "object") return base;
+  const s = persisted as Record<string, unknown>;
+
+  const transactions = Array.isArray(s.transactions)
+    ? (s.transactions.filter(isValidTxRecord) as TxRecord[]).slice(0, MAX_HISTORY)
+    : [];
+
+  const escrowStateRaw = s.escrowState && typeof s.escrowState === "object"
+    ? (s.escrowState as Record<string, unknown>)
+    : null;
+  const escrowState = escrowStateRaw
+    ? {
+        ...DEFAULT_ESCROW_STATE,
+        ...(escrowStateRaw as Partial<EscrowState>),
+        attemptHistory: Array.isArray(escrowStateRaw.attemptHistory)
+          ? (escrowStateRaw.attemptHistory.filter((a) => a && typeof a === "object") as EscrowStepAttempt[])
+          : [],
+        totalRetryCount:
+          typeof escrowStateRaw.totalRetryCount === "number" && Number.isFinite(escrowStateRaw.totalRetryCount)
+            ? escrowStateRaw.totalRetryCount
+            : 0,
+      }
+    : { ...DEFAULT_ESCROW_STATE };
+
+  const signatureRecovery = isValidSignatureRecovery(s.signatureRecovery)
+    ? (s.signatureRecovery as SignatureRecovery | null)
+    : null;
+
+  return { transactions, escrowState, signatureRecovery };
+}
 
 const DEFAULT_ESCROW_STATE: EscrowState = {
   step: "idle",
@@ -329,6 +404,8 @@ export const useTransactionStore = create<TransactionStore>()(
     }),
     {
       name: "kora-tx-history",
+      version: 1,
+      migrate: (persisted, version) => migrateTransactionState(persisted, version),
       // Persist the transactions array and escrowState
       partialize: (state) => ({
         transactions: state.transactions,

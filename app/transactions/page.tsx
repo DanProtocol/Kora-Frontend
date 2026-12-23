@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   History,
@@ -35,6 +35,7 @@ import { safeStellarTxUrl } from "@/lib/security";
 import EmptyState from "@/components/ui/EmptyState";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { useTranslations } from "next-intl";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -65,6 +66,21 @@ const TX_TYPE_CONFIG: Record<
     icon: Gift,
     colorClass: "text-yellow-400",
     bgClass: "bg-yellow-400/10",
+  },
+  transfer: {
+    icon: ArrowUpRight,
+    colorClass: "text-violet-400",
+    bgClass: "bg-violet-400/10",
+  },
+  escrow_fund: {
+    icon: Coins,
+    colorClass: "text-amber-400",
+    bgClass: "bg-amber-400/10",
+  },
+  escrow_transfer: {
+    icon: ArrowUpRight,
+    colorClass: "text-orange-400",
+    bgClass: "bg-orange-400/10",
   },
 };
 
@@ -286,6 +302,63 @@ export default function TransactionHistoryPage() {
     });
   };
 
+  type FlatTxItem =
+    | { kind: "header"; key: string; groupKey: string; label: string; count: number }
+    | { kind: "row"; key: string; tx: TxRecord };
+
+  const flatItems = useMemo<FlatTxItem[]>(() => {
+    const items: FlatTxItem[] = [];
+    for (const group of groupedTransactions) {
+      const label = group.invoiceNumber ?? t("groups.other");
+      items.push({ kind: "header", key: `h-${group.key}`, groupKey: group.key, label, count: group.transactions.length });
+      if (!collapsedGroups.has(group.key)) {
+        for (const tx of group.transactions) {
+          items.push({ kind: "row", key: `tx-${tx.hash}`, tx });
+        }
+      }
+    }
+    return items;
+  }, [groupedTransactions, collapsedGroups, t]);
+
+  const virtualListRef = useRef<HTMLDivElement>(null);
+  const [scrollMargin, setScrollMargin] = useState(0);
+
+  const measureScrollMargin = useCallback(() => {
+    const list = virtualListRef.current;
+    if (!list || typeof window === "undefined") return;
+    const next = Math.round(list.getBoundingClientRect().top + window.scrollY);
+    setScrollMargin((current) => (Math.abs(current - next) > 1 ? next : current));
+  }, []);
+
+  useEffect(() => {
+    measureScrollMargin();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureScrollMargin());
+    observer.observe(document.body);
+    if (virtualListRef.current) observer.observe(virtualListRef.current);
+    window.addEventListener("resize", measureScrollMargin);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measureScrollMargin);
+    };
+  }, [measureScrollMargin, filtered.length, collapsedGroups.size]);
+
+  const rowVirtualizer = useWindowVirtualizer({
+    count: flatItems.length,
+    estimateSize: (index) => (flatItems[index]?.kind === "header" ? 44 : 92),
+    overscan: 6,
+    scrollMargin,
+  });
+
+  useEffect(() => {
+    rowVirtualizer.measure();
+  }, [rowVirtualizer, scrollMargin]);
+
+  // Filter/search change resets scroll.
+  useEffect(() => {
+    rowVirtualizer.scrollToOffset(0, { behavior: "auto" });
+  }, [typeFilter, statusFilter, search, rowVirtualizer]);
+
   // ── CSV export ─────────────────────────────────────────────────────────────
   const handleExport = () => {
     exportCsv(
@@ -502,49 +575,77 @@ export default function TransactionHistoryPage() {
                 </div>
               )
             ) : (
-              groupedTransactions.map((group) => {
-                const label = group.invoiceNumber ?? t("groups.other");
-                const headingId = `${groupDomId(group.key)}-heading`;
-                const bodyId = `${groupDomId(group.key)}-body`;
-                const isCollapsed = collapsedGroups.has(group.key);
-                const count = group.transactions.length;
+              <div ref={virtualListRef}>
+                <div
+                  style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: "relative" }}
+                >
+                  {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                    const item = flatItems[virtualRow.index];
+                    if (!item) return null;
 
-                return (
-                  <div key={group.key} className="space-y-2">
-                    <h3>
-                      <button
-                        type="button"
-                        id={headingId}
-                        aria-expanded={!isCollapsed}
-                        aria-controls={bodyId}
-                        onClick={() => toggleGroup(group.key)}
-                        className="flex w-full items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-left text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                    if (item.kind === "header") {
+                      const headingId = `${groupDomId(item.groupKey)}-heading`;
+                      const bodyId = `${groupDomId(item.groupKey)}-body`;
+                      const isCollapsed = collapsedGroups.has(item.groupKey);
+                      return (
+                        <div
+                          key={item.key}
+                          data-index={virtualRow.index}
+                          ref={rowVirtualizer.measureElement}
+                          style={{
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            width: "100%",
+                            transform: `translateY(${virtualRow.start - scrollMargin}px)`,
+                          }}
+                          className="pb-2"
+                        >
+                          <h3>
+                            <button
+                              type="button"
+                              id={headingId}
+                              aria-expanded={!isCollapsed}
+                              aria-controls={bodyId}
+                              onClick={() => toggleGroup(item.groupKey)}
+                              className="flex w-full items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-left text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                            >
+                              {isCollapsed ? (
+                                <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                              ) : (
+                                <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                              )}
+                              <span className="font-mono">{item.label}</span>
+                              <span className="ml-auto font-normal text-muted-foreground">
+                                {item.count === 1 ? t("txCount", { count: item.count }) : t("txCountPlural", { count: item.count })}
+                              </span>
+                            </button>
+                          </h3>
+                          <div id={bodyId} role="region" aria-labelledby={headingId} hidden={isCollapsed} />
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={item.key}
+                        data-index={virtualRow.index}
+                        ref={rowVirtualizer.measureElement}
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          width: "100%",
+                          transform: `translateY(${virtualRow.start - scrollMargin}px)`,
+                        }}
+                        className="pb-3"
                       >
-                        {isCollapsed ? (
-                          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        )}
-                        <span className="font-mono">{label}</span>
-                        <span className="ml-auto font-normal text-muted-foreground">
-                          {count === 1 ? t("txCount", { count }) : t("txCountPlural", { count })}
-                        </span>
-                      </button>
-                    </h3>
-                    <div
-                      id={bodyId}
-                      role="region"
-                      aria-labelledby={headingId}
-                      hidden={isCollapsed}
-                      className="space-y-3"
-                    >
-                      {group.transactions.map((tx) => (
-                        <TxRow key={tx.hash} tx={tx} onRemove={removeTransaction} />
-                      ))}
-                    </div>
-                  </div>
-                );
-              })
+                        <TxRow tx={item.tx} onRemove={removeTransaction} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </CardContent>
         </Card>

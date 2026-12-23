@@ -83,8 +83,10 @@ describe("transactionStore signature recovery (#1121)", () => {
     expect(Array.isArray(state?.transactions)).toBe(true);
     expect(state?.signatureRecovery).toEqual(RECOVERY);
     expect(state?.escrowState).toBeDefined();
- * store/__tests__/transactionStore.test.ts
- *
+  });
+});
+
+/**
  * Covers non-escrow slices of transactionStore:
  *   - TxRecord history: addTransaction, removeTransaction, clearHistory,
  *     deduplication by hash, MAX_HISTORY cap
@@ -98,7 +100,7 @@ describe("transactionStore signature recovery (#1121)", () => {
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { useTransactionStore } from "../transactionStore";
+import { useTransactionStore, migrateTransactionState, isValidTxRecord, MAX_HISTORY } from "../transactionStore";
 import type { TxRecord, EscrowStepAttempt } from "../transactionStore";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -404,5 +406,56 @@ describe("transactionStore — simulation-phase metadata", () => {
     const { escrowState } = useTransactionStore.getState();
     expect(escrowState.errorStep).toBeNull();
     expect(escrowState.errorMessage).toBeNull();
+  });
+});
+
+describe("transactionStore persistence migration (#1369)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetAll();
+  });
+
+  it("validates tx records and drops invalid entries", () => {
+    expect(isValidTxRecord({ hash: "h1", type: "fund", status: "confirmed", timestamp: "2024-01-01T00:00:00.000Z" })).toBe(true);
+    expect(isValidTxRecord({ hash: "", type: "fund", status: "confirmed", timestamp: "2024-01-01T00:00:00.000Z" })).toBe(false);
+    expect(isValidTxRecord({ hash: "h1", type: "nope", status: "confirmed", timestamp: "2024-01-01T00:00:00.000Z" })).toBe(false);
+    expect(isValidTxRecord(null)).toBe(false);
+  });
+
+  it("migrates legacy payloads and enforces MAX_HISTORY", () => {
+    const txs = Array.from({ length: MAX_HISTORY + 5 }, (_, i) => ({
+      hash: `h${i}`,
+      type: "fund",
+      status: "confirmed",
+      timestamp: "2024-01-01T00:00:00.000Z",
+    }));
+    const migrated = migrateTransactionState(
+      { transactions: [...txs, { bad: true }], escrowState: { step: "idle" }, signatureRecovery: null },
+      0
+    );
+    expect(migrated.transactions).toHaveLength(MAX_HISTORY);
+    expect(migrated.transactions.every((t) => typeof t.hash === "string")).toBe(true);
+  });
+
+  it("resets on future version or invalid payload", () => {
+    const future = migrateTransactionState({ transactions: [{ hash: "h1", type: "fund", status: "confirmed", timestamp: "t" }] }, 999);
+    expect(future.transactions).toEqual([]);
+    const invalid = migrateTransactionState("nope", 0);
+    expect(invalid.transactions).toEqual([]);
+    expect(invalid.signatureRecovery).toBeNull();
+  });
+
+  it("persists versioned state and drops invalid signatureRecovery", () => {
+    useTransactionStore.getState().addTransaction({ hash: "h1", type: "mint", status: "confirmed", timestamp: "2024-01-01T00:00:00.000Z" });
+    const raw = localStorage.getItem("kora-tx-history");
+    expect(raw).toBeTruthy();
+    const parsed = JSON.parse(raw as string);
+    expect(parsed.version).toBe(1);
+
+    const migrated = migrateTransactionState(
+      { transactions: [], escrowState: { step: "idle" }, signatureRecovery: { bad: true } },
+      0
+    );
+    expect(migrated.signatureRecovery).toBeNull();
   });
 });
