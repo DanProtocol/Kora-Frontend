@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { useTransactionHistoryStore } from "../transactionHistoryStore";
+import { useTransactionStore } from "../transactionStore";
+
+const useTransactionHistoryStore = useTransactionStore;
 
 function resetStore() {
   useTransactionHistoryStore.setState({
@@ -138,5 +140,59 @@ describe("transactionHistoryStore", () => {
     expect(store.filterType).toBe("all");
     expect(store.filterStartDate).toBeNull();
     expect(store.filterEndDate).toBeNull();
+  });
+
+  it("migrates legacy kora-transaction-history entries and dedupes by hash", async () => {
+    localStorage.clear();
+    // Legacy store format
+    localStorage.setItem(
+      "kora-transaction-history",
+      JSON.stringify({
+        state: {
+          transactions: [
+            { hash: "h1", type: "mint_invoice", status: "confirmed", timestamp: 1700000000000, amount: "10" },
+            { hash: "h1", type: "mint_invoice", status: "confirmed", timestamp: 1700000000000, amount: "10" }, // dup
+            { bad: true }, // corrupt
+          ],
+        },
+      })
+    );
+    // Existing canonical store has one overlapping hash and one new one
+    localStorage.setItem(
+      "kora-tx-history",
+      JSON.stringify({
+        state: {
+          transactions: [
+            { hash: "h1", type: "mint", status: "confirmed", timestamp: "2023-11-14T22:13:20.000Z", amount: 10 },
+            { hash: "h2", type: "fund", status: "confirmed", timestamp: "2023-11-15T22:13:20.000Z", amount: 5 },
+          ],
+        },
+      })
+    );
+
+    await useTransactionHistoryStore.persist.rehydrate();
+    const txs = useTransactionHistoryStore.getState().transactions;
+    expect(txs.filter((t) => t.hash === "h1")).toHaveLength(1);
+    expect(txs.some((t) => t.hash === "h2")).toBe(true);
+    // Legacy key removed after migration
+    expect(localStorage.getItem("kora-transaction-history")).toBeNull();
+
+    // Idempotent: rehydrate again should not duplicate
+    await useTransactionHistoryStore.persist.rehydrate();
+    const txs2 = useTransactionHistoryStore.getState().transactions;
+    expect(txs2.filter((t) => t.hash === "h1")).toHaveLength(1);
+  });
+
+  it("skips corrupt legacy history data safely", async () => {
+    localStorage.clear();
+    localStorage.setItem("kora-transaction-history", "not-json");
+    localStorage.setItem(
+      "kora-tx-history",
+      JSON.stringify({ state: { transactions: [{ hash: "ok", type: "fund", status: "confirmed", timestamp: "2024-01-01T00:00:00.000Z" }] } })
+    );
+    await useTransactionHistoryStore.persist.rehydrate();
+    const txs = useTransactionHistoryStore.getState().transactions;
+    expect(txs).toHaveLength(1);
+    expect(txs[0].hash).toBe("ok");
   });
 });

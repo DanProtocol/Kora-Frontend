@@ -291,6 +291,38 @@ describe("useChangelog hook", () => {
     expect(mockSetChangelogOpen).toHaveBeenCalledTimes(2);
   });
 
+  it("does not crash when localStorage read throws", () => {
+    const getItemSpy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+
+    let result: { current: ReturnType<typeof useChangelog> } | undefined;
+    expect(() => {
+      ({ result } = renderHook(() => useChangelog(TEST_VERSION)));
+    }).not.toThrow();
+
+    // Fail closed: if storage is unavailable, do not auto-open.
+    expect(result?.current.isOpen).toBe(false);
+    getItemSpy.mockRestore();
+  });
+
+  it("does not crash when localStorage write throws on dismiss", () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota exceeded");
+    });
+
+    const { result } = renderHook(() => useChangelog(TEST_VERSION));
+    expect(() => {
+      act(() => {
+        result.current.dismiss();
+      });
+    }).not.toThrow();
+
+    expect(result.current.isOpen).toBe(false);
+    expect(mockSetChangelogOpen).toHaveBeenCalledWith(false);
+    setItemSpy.mockRestore();
+  });
+
   it("respects changelogOpen from UIStore", async () => {
     // Re-mock with changelogOpen = true
     vi.resetModules();

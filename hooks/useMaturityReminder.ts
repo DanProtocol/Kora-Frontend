@@ -85,9 +85,13 @@ function getShownKeys(storageKey: string): string[] {
 
 function markShown(storageKey: string, key: string) {
   if (typeof window === "undefined") return;
-  const keys = getShownKeys(storageKey);
-  if (keys.includes(key)) return;
-  localStorage.setItem(storageKey, JSON.stringify([key, ...keys].slice(0, 50)));
+  try {
+    const keys = getShownKeys(storageKey);
+    if (keys.includes(key)) return;
+    localStorage.setItem(storageKey, JSON.stringify([key, ...keys].slice(0, 50)));
+  } catch {
+    // Storage unavailable/quota exceeded: skip persistence without crashing.
+  }
 }
 
 function daysUntilDate(date: string, now = new Date()): number {

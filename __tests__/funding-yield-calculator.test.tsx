@@ -249,6 +249,8 @@ describe("computeYield — malformed input guards", () => {
     ["NaN days", 1_000, 12, Number.NaN],
     ["Infinity days", 1_000, 12, Number.POSITIVE_INFINITY],
     ["negative APR", 1_000, -1, 90],
+    ["negative days", 1_000, 12, -1],
+    ["negative amount", -1_000, 12, 90],
   ])("returns null for %s", (_label, amount, apr, days) => {
     expect(computeYield(amount, apr, days)).toBeNull();
   });
@@ -258,6 +260,22 @@ describe("computeYield — malformed input guards", () => {
       expectedReturn: 1_000,
       netYield: 0,
     });
+  });
+
+  it("treats zero days as matured principal-only (no yield)", () => {
+    expect(computeYield(2_500, 12, 0)).toEqual({
+      expectedReturn: 2_500,
+      netYield: 0,
+    });
+  });
+
+  it("keeps rounding stable for fractional results", () => {
+    const result = computeYield(1_000, 12.5, 30);
+    expect(result).not.toBeNull();
+    // 1000 * (1 + (12.5/100) * (30/365)) = 1000 * (1 + 0.125 * 0.0821917808...)
+    const expected = 1_000 * (1 + (12.5 / 100) * (30 / 365));
+    expect(result!.expectedReturn).toBeCloseTo(expected, 10);
+    expect(result!.netYield).toBeCloseTo(expected - 1_000, 10);
   });
 });
 

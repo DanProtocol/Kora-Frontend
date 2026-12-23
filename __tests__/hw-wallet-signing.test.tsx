@@ -9,7 +9,7 @@ import {
 import { InProgressOverlay } from "@/components/transactions/InProgressOverlay";
 import { useUIStore } from "@/store/uiStore";
 import { useWalletStore } from "@/store/walletStore";
-import { useTransactionHistoryStore } from "@/store/transactionHistoryStore";
+import { useTransactionStore } from "@/store/transactionStore";
 import { isFeatureEnabled } from "@/lib/featureFlags";
 import {
   isHardwareWalletBrowserSupported,
@@ -24,7 +24,7 @@ describe("Hardware-Wallet Friendly Signing Timeouts UX — Issue #579", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     useUIStore.setState({ txState: { status: "idle" } });
-    useTransactionHistoryStore.setState({ transactions: [] });
+    useTransactionStore.setState({ transactions: [] });
   });
 
   afterEach(() => {
@@ -121,7 +121,7 @@ describe("Hardware-Wallet Friendly Signing Timeouts UX — Issue #579", () => {
       fireEvent.click(cancelBtn);
 
       expect(useUIStore.getState().txState.status).toBe("idle");
-      expect(useTransactionHistoryStore.getState().transactions.length).toBe(0);
+      expect(useTransactionStore.getState().transactions.length).toBe(0);
     });
 
     it("displays recoverable timeout screen when state is timeout", () => {

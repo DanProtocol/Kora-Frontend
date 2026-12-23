@@ -812,7 +812,10 @@
         "date": "التاريخ",
         "timestampUtc": "الطابع الزمني (UTC، ISO 8601)",
         "description": "الوصف",
-        "error": "خطأ"
+        "error": "خطأ",
+        "invoice": "فاتورة",
+        "currency": "العملة",
+        "timestamp": "الطابع الزمني"
       },
       "exportFailed": "تعذّر تصدير المعاملات. يرجى المحاولة مرة أخرى."
     },

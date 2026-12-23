@@ -20,8 +20,10 @@ import React, { useMemo } from "react";
 import { TrendingUp, Calendar, Percent, AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useDebounce } from "@/hooks/useDebounce";
-import { cn } from "@/lib/utils";
+import { cn, computeYield } from "@/lib/utils";
 import { useFormatters } from "@/hooks/useFormatters";
+
+export { computeYield } from "@/lib/utils";
 
 interface FundingYieldCalculatorProps {
   /** Raw investment amount string from the controlled input — may be empty */
@@ -48,31 +50,6 @@ interface FundingYieldCalculatorProps {
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
-}
-
-/**
- * Core yield formula — identical to what InvoiceDetailClient uses:
- *   expectedReturn = amount * (1 + (apr / 100) * (days / 365))
- *
- * Returns `null` for malformed inputs so the caller can show explicit copy
- * instead of a silent NaN/Infinity.
- */
-export function computeYield(
-  amount: number,
-  apr: number,
-  daysToMaturity: number
-): { expectedReturn: number; netYield: number } | null {
-  if (!isFiniteNumber(amount) || !isFiniteNumber(apr) || !isFiniteNumber(daysToMaturity)) {
-    return null;
-  }
-  if (amount <= 0 || apr < 0 || daysToMaturity < 0) return null;
-  if (apr === 0 || daysToMaturity === 0) {
-    return { expectedReturn: amount, netYield: 0 };
-  }
-  const expectedReturn = amount * (1 + (apr / 100) * (daysToMaturity / 365));
-  const netYield = expectedReturn - amount;
-  if (!isFiniteNumber(expectedReturn) || !isFiniteNumber(netYield)) return null;
-  return { expectedReturn, netYield };
 }
 
 export function FundingYieldCalculator({

@@ -4,7 +4,7 @@ import { expect, userEvent, within } from "@storybook/test";
 import { NextIntlClientProvider } from "next-intl";
 import en from "@/messages/en.json";
 import { TransactionHistoryDrawer } from "./TransactionHistoryDrawer";
-import { useTransactionHistoryStore } from "@/store/transactionHistoryStore";
+import { useTransactionStore } from "@/store/transactionStore";
 
 const sampleTransactions = [
   {
@@ -36,7 +36,7 @@ const meta: Meta<typeof TransactionHistoryDrawer> = {
   },
   decorators: [
     (Story) => {
-      useTransactionHistoryStore.setState({
+      useTransactionStore.setState({
         transactions: sampleTransactions,
       });
 

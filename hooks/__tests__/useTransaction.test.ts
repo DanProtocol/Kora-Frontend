@@ -74,8 +74,8 @@ vi.mock("@/store/uiStore", () => ({
   }),
 }));
 
-vi.mock("@/store/transactionHistoryStore", () => ({
-  useTransactionHistoryStore: () => ({
+vi.mock("@/store/transactionStore", () => ({
+  useTransactionStore: () => ({
     addTransaction: vi.fn(),
     updateTransactionStatus: vi.fn(),
   }),
@@ -618,11 +618,11 @@ describe("useTransaction", () => {
 
   describe("Transaction History Integration", () => {
     it("adds transaction to history on submission", async () => {
-      const { useTransactionHistoryStore } = await import("@/store/transactionHistoryStore");
+      const { useTransactionStore } = await import("@/store/transactionStore");
       const mockAddTransaction = vi.fn();
       const mockUpdateStatus = vi.fn();
 
-      (useTransactionHistoryStore as any).mockReturnValue({
+      (useTransactionStore as any).mockReturnValue({
         addTransaction: mockAddTransaction,
         updateTransactionStatus: mockUpdateStatus,
       });

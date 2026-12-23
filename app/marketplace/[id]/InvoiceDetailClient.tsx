@@ -65,10 +65,8 @@ import {
   safeStellarTxUrl,
 } from "@/lib/security";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import {
-  FundingYieldCalculator,
-  computeYield,
-} from "@/components/invoice/FundingYieldCalculator";
+import { FundingYieldCalculator } from "@/components/invoice/FundingYieldCalculator";
+import { computeYield } from "@/lib/utils";
 import { InsufficientUsdcNotice } from "@/components/invoice/InsufficientUsdcNotice";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import { PrintLayout, PrintButton } from "@/components/ui/print-layout";
@@ -231,10 +229,6 @@ export default function InvoiceDetailClient({ id }: { id: string }) {
     usdcBalance !== null &&
     requiredUsdc > 0 &&
     usdcBalance < requiredUsdc;
-
-  // Precise holding period Expected Return Calculator
-  const expectedReturn =
-    amountNum * (1 + (terms.apr / 100) * (daysToMaturity / 365));
 
   // Confirmed-attempt summary (#1132). Recomputed with the shared calculator so
   // the success panel and the pre-sign projection can never disagree.

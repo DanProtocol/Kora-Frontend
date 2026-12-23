@@ -18,8 +18,8 @@ import { NextIntlClientProvider } from "next-intl";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
 import { TransactionHistoryDrawer } from "../TransactionHistoryDrawer";
-import { useTransactionHistoryStore } from "@/store/transactionHistoryStore";
-import type { TransactionRecord } from "@/store/transactionHistoryStore";
+import { useTransactionStore } from "@/store/transactionStore";
+import type { TxRecord } from "@/store/transactionStore";
 
 vi.mock("sonner", () => ({
   toast: {
@@ -61,7 +61,7 @@ vi.mock("@/lib/stellar/client", () => ({
 
 import { toast } from "sonner";
 
-const RECORDS: TransactionRecord[] = [
+const RECORDS: TxRecord[] = [
   {
     hash: "aaa111",
     type: "fund_invoice",
@@ -104,7 +104,7 @@ function lastSuccessToast(): { message?: string; options?: Record<string, unknow
 describe("TransactionHistoryDrawer (#1118)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useTransactionHistoryStore.setState({
+    useTransactionStore.setState({
       transactions: [...RECORDS],
       filterType: "all",
       filterStartDate: null,
@@ -130,7 +130,7 @@ describe("TransactionHistoryDrawer (#1118)", () => {
   });
 
   it("shows localized empty state when history is empty", async () => {
-    useTransactionHistoryStore.setState({ transactions: [] });
+    useTransactionStore.setState({ transactions: [] });
     renderDrawer();
 
     expect(await screen.findByText("No transactions yet")).toBeInTheDocument();
@@ -172,7 +172,7 @@ describe("TransactionHistoryDrawer (#1118)", () => {
         screen.queryByRole("dialog", { name: "Clear transaction history?" })
       ).not.toBeInTheDocument()
     );
-    expect(useTransactionHistoryStore.getState().transactions).toHaveLength(2);
+    expect(useTransactionStore.getState().transactions).toHaveLength(2);
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -183,7 +183,7 @@ describe("TransactionHistoryDrawer (#1118)", () => {
     fireEvent.click(await screen.findByTestId("confirm-clear-history"));
 
     await waitFor(() =>
-      expect(useTransactionHistoryStore.getState().transactions).toHaveLength(0)
+      expect(useTransactionStore.getState().transactions).toHaveLength(0)
     );
     expect(lastSuccessToast()).toEqual({
       message: "Transaction history cleared",
@@ -219,7 +219,7 @@ describe("TransactionHistoryDrawer (#1118)", () => {
 
     fireEvent.click(screen.getByTestId("confirm-clear-history"));
     await waitFor(() =>
-      expect(useTransactionHistoryStore.getState().transactions).toHaveLength(0)
+      expect(useTransactionStore.getState().transactions).toHaveLength(0)
     );
     expect(lastSuccessToast()).toEqual({
       message: "Historial de transacciones borrado",

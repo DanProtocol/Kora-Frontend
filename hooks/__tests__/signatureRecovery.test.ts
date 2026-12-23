@@ -75,8 +75,8 @@ vi.mock("@/store/uiStore", () => ({
   useUIStore: (selector: (state: unknown) => unknown) => selector({ setTxState: h.setTxState }),
 }));
 
-vi.mock("@/store/transactionHistoryStore", () => ({
-  useTransactionHistoryStore: (selector: (state: unknown) => unknown) =>
+vi.mock("@/store/transactionStore", () => ({
+  useTransactionStore: (selector: (state: unknown) => unknown) =>
     selector({
       addTransaction: h.addTransaction,
       updateTransactionStatus: h.updateTransactionStatus,

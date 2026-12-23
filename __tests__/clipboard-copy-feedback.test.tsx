@@ -102,8 +102,8 @@ const MOCK_TX = {
   description: "Test fund",
 };
 
-vi.mock("@/store/transactionHistoryStore", () => ({
-  useTransactionHistoryStore: (sel: (s: unknown) => unknown) =>
+vi.mock("@/store/transactionStore", () => ({
+  useTransactionStore: (sel: (s: unknown) => unknown) =>
     sel({
       transactions:          [MOCK_TX],
       filterType:            "all",

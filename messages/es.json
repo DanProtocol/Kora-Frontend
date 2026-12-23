@@ -812,7 +812,10 @@
         "date": "Fecha",
         "timestampUtc": "Marca de tiempo (UTC, ISO 8601)",
         "description": "Descripción",
-        "error": "Error"
+        "error": "Error",
+        "invoice": "Factura",
+        "currency": "Moneda",
+        "timestamp": "Marca de tiempo"
       },
       "exportFailed": "No se pudieron exportar las transacciones. Inténtalo de nuevo."
     },

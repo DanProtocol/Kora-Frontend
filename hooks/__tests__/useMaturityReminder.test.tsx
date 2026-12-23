@@ -111,4 +111,26 @@ describe("useMaturityReminder repayment alerts", () => {
 
     expect(shouldShowRepaymentDueBanner(invoices, true, NOW)).toBe(false);
   });
+
+  it("does not crash when localStorage throws", () => {
+    useSettingsStore.getState().setNotifications({
+      maturityReminder: true,
+      maturityReminderDays: 2,
+      repaymentAlerts: true,
+    });
+
+    const getItemSpy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota exceeded");
+    });
+
+    expect(() => {
+      renderHook(() => useMaturityReminder([makeInvoice()]));
+    }).not.toThrow();
+
+    getItemSpy.mockRestore();
+    setItemSpy.mockRestore();
+  });
 });

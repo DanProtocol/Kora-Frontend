@@ -812,7 +812,10 @@
         "date": "Data",
         "timestampUtc": "Data e hora (UTC, ISO 8601)",
         "description": "Descrição",
-        "error": "Erro"
+        "error": "Erro",
+        "invoice": "Fatura",
+        "currency": "Moeda",
+        "timestamp": "Carimbo de data/hora"
       },
       "exportFailed": "Não foi possível exportar as transações. Tente novamente."
     },

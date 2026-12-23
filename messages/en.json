@@ -812,7 +812,10 @@
         "date": "Date",
         "timestampUtc": "Timestamp (UTC, ISO 8601)",
         "description": "Description",
-        "error": "Error"
+        "error": "Error",
+        "invoice": "Invoice",
+        "currency": "Currency",
+        "timestamp": "Timestamp"
       },
       "exportFailed": "Could not export transactions. Please try again."
     },

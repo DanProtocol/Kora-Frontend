@@ -14,7 +14,7 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 import { useUIStore } from "@/store/uiStore";
 import { useTransactionStore } from "@/store/transactionStore";
 import { classifySigningError } from "@/lib/walletSigningError";
-import { useTransactionHistoryStore, type TxType } from "@/store/transactionHistoryStore";
+import { useTransactionStore, type TxType } from "@/store/transactionStore";
 import type { TxState as UITxState } from "@/types";
 import { enqueueSignedXdr, flushQueuedXdrDrafts, type QueuedXdrDraft } from "@/lib/xdrDraftQueue";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
@@ -278,8 +278,8 @@ export function useTransaction() {
   const t = useTranslations("transaction");
   const tSim = useTranslations("txSimulation");
   const setTxState = useUIStore((s) => s.setTxState);
-  const addTransaction = useTransactionHistoryStore((s) => s.addTransaction);
-  const updateTransactionStatus = useTransactionHistoryStore((s) => s.updateTransactionStatus);
+  const addTransaction = useTransactionStore((s) => s.addTransaction);
+  const updateTransactionStatus = useTransactionStore((s) => s.updateTransactionStatus);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const timeoutResolverRef = useRef<((value: string) => void) | null>(null);

@@ -106,6 +106,16 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
+function readSeenVersion(appVersion: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(SEEN_KEY);
+  } catch {
+    // Private mode or blocked storage — fail closed (don't auto-open).
+    return appVersion;
+  }
+}
+
 export function useChangelog(appVersion: string) {
   const changelogOpen = useUIStore((s) => s.changelogOpen);
   const setChangelogOpen = useUIStore((s) => s.setChangelogOpen);
@@ -114,7 +124,7 @@ export function useChangelog(appVersion: string) {
   // On mount: show modal if this version hasn't been seen yet
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const seen = localStorage.getItem(SEEN_KEY);
+    const seen = readSeenVersion(appVersion);
     if (seen !== appVersion) {
       setAutoOpen(true);
     }
@@ -122,7 +132,11 @@ export function useChangelog(appVersion: string) {
 
   const dismiss = useCallback(() => {
     if (typeof window !== "undefined") {
-      localStorage.setItem(SEEN_KEY, appVersion);
+      try {
+        localStorage.setItem(SEEN_KEY, appVersion);
+      } catch {
+        // Storage unavailable: still dismiss for this session.
+      }
     }
     setAutoOpen(false);
     setChangelogOpen(false);

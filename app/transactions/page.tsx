@@ -28,7 +28,8 @@ import { Container } from "@/components/layout/Container";
 import { useWallet } from "@/hooks/useWallet";
 import { useUIStore, useTransactionStore } from "@/store";
 import type { TxRecord, TxType } from "@/store/transactionStore";
-import { cn, exportCsv } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { exportCsv } from "@/lib/export";
 import { useFormatters } from "@/hooks/useFormatters";
 import { StellarTxLink } from "@/components/ui/stellar-tx-link";
 import { safeStellarTxUrl } from "@/lib/security";
@@ -241,6 +242,7 @@ export default function TransactionHistoryPage() {
   const { transactions, removeTransaction, clearHistory } = useTransactionStore();
   const { formatCurrency, formatNumber } = useFormatters();
   const t = useTranslations("transactions");
+  const locale = useLocale();
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<TxType | "all">("all");
@@ -361,18 +363,43 @@ export default function TransactionHistoryPage() {
 
   // ── CSV export ─────────────────────────────────────────────────────────────
   const handleExport = () => {
+    const headers = [
+      "hash",
+      "type",
+      "status",
+      "invoice",
+      "amount",
+      "currency",
+      "description",
+      "timestamp",
+    ] as const;
+
     exportCsv(
-      filtered.map((t) => ({
-        hash: t.hash,
-        type: t.type,
-        status: t.status,
-        invoice: t.invoiceNumber ?? "",
-        amount: t.amount ?? "",
-        currency: t.currency ?? "USDC",
-        description: t.description ?? "",
-        timestamp: t.timestamp,
+      filtered.map((tx) => ({
+        hash: tx.hash,
+        type: tx.type,
+        status: tx.status,
+        invoice: tx.invoiceNumber ?? "",
+        amount: tx.amount ?? "",
+        currency: tx.currency ?? "USDC",
+        description: tx.description ?? "",
+        timestamp: tx.timestamp,
       })),
-      "kora-transactions.csv"
+      "kora-transactions.csv",
+      [...headers],
+      {
+        locale,
+        headerLabels: {
+          hash: t("csv.columns.hash"),
+          type: t("csv.columns.type"),
+          status: t("csv.columns.status"),
+          invoice: t("csv.columns.invoice"),
+          amount: t("csv.columns.amount"),
+          currency: t("csv.columns.currency"),
+          description: t("csv.columns.description"),
+          timestamp: t("csv.columns.timestamp"),
+        },
+      }
     );
   };
 

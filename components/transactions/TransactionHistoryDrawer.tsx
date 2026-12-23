@@ -16,13 +16,13 @@ import {
   Check,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useTransactionHistoryStore } from "@/store/transactionHistoryStore";
+import { useTransactionStore } from "@/store/transactionStore";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { StellarTxLink } from "@/components/ui/stellar-tx-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchTransactionDetails } from "@/lib/stellar/client";
-import type { TransactionRecord } from "@/store/transactionHistoryStore";
+import type { TxRecord as TransactionRecord } from "@/store/transactionStore";
 import { cn } from "@/lib/utils";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -401,16 +401,16 @@ export function TransactionHistoryDrawer({
 }: TransactionHistoryDrawerProps) {
   const t = useTranslations("transactions");
   const locale = useLocale();
-  const allTransactions = useTransactionHistoryStore((s) => s.transactions);
-  const filterType = useTransactionHistoryStore((s) => s.filterType);
-  const filterStartDate = useTransactionHistoryStore((s) => s.filterStartDate);
-  const filterEndDate = useTransactionHistoryStore((s) => s.filterEndDate);
-  const setFilterType = useTransactionHistoryStore((s) => s.setFilterType);
-  const setFilterStartDate = useTransactionHistoryStore((s) => s.setFilterStartDate);
-  const setFilterEndDate = useTransactionHistoryStore((s) => s.setFilterEndDate);
-  const resetFilters = useTransactionHistoryStore((s) => s.resetFilters);
-  const getFilteredTransactions = useTransactionHistoryStore((s) => s.getFilteredTransactions);
-  const clearHistory = useTransactionHistoryStore((s) => s.clearHistory);
+  const allTransactions = useTransactionStore((s) => s.transactions);
+  const filterType = useTransactionStore((s) => s.filterType);
+  const filterStartDate = useTransactionStore((s) => s.filterStartDate);
+  const filterEndDate = useTransactionStore((s) => s.filterEndDate);
+  const setFilterType = useTransactionStore((s) => s.setFilterType);
+  const setFilterStartDate = useTransactionStore((s) => s.setFilterStartDate);
+  const setFilterEndDate = useTransactionStore((s) => s.setFilterEndDate);
+  const resetFilters = useTransactionStore((s) => s.resetFilters);
+  const getFilteredTransactions = useTransactionStore((s) => s.getFilteredTransactions);
+  const clearHistory = useTransactionStore((s) => s.clearHistory);
   const [selectedTx, setSelectedTx] = useState<TransactionRecord | null>(null);
   // In-app confirmation replaces the old `window.confirm`, whose title,
   // description and buttons came from the browser's own locale and could not
