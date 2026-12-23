@@ -1165,7 +1165,12 @@
     "retryExhaustedDesc": "This transaction could not be submitted after 5 attempts. Copy the signed XDR to resubmit manually, or discard it.",
     "copyXdrAriaLabel": "Copy signed XDR to clipboard",
     "xdrCopied": "Signed XDR copied to clipboard",
-    "xdrCopyFailed": "Failed to copy XDR"
+    "xdrCopyFailed": "Failed to copy XDR",
+    "statusExpired": "Expired",
+    "expiredResign": "Expired — re-sign this transaction before submitting.",
+    "expiredToast": "This signed transaction expired. Please re-sign it.",
+    "invalidXdr": "Invalid signed XDR — discard and re-sign.",
+    "invalidToast": "This queued transaction is invalid. Please discard and re-sign it."
   },
   "notFound": {
     "title": "Page not found",
@@ -1566,7 +1571,9 @@
     "invoiceRepaid": "Invoice Repaid",
     "invoiceRepaidDesc": "Invoice #{tokenId} has been fully repaid",
     "invoiceCancelled": "Invoice Cancelled",
-    "invoiceCancelledDesc": "Invoice #{tokenId} has been cancelled"
+    "invoiceCancelledDesc": "Invoice #{tokenId} has been cancelled",
+    "yieldDistributed": "Yield Distributed",
+    "yieldDistributedDesc": "{amount} yield distributed · Invoice #{tokenId}"
   },
   "fileInput": {
     "validating": "Validating PDF…",

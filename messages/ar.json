@@ -1165,7 +1165,12 @@
     "retryExhaustedDesc": "تعذّر إرسال هذه المعاملة بعد 5 محاولات. انسخ الـ XDR الموقّع لإعادة الإرسال يدويًا، أو تجاهله.",
     "copyXdrAriaLabel": "نسخ الـ XDR الموقّع إلى الحافظة",
     "xdrCopied": "تم نسخ الـ XDR الموقّع إلى الحافظة",
-    "xdrCopyFailed": "فشل نسخ الـ XDR"
+    "xdrCopyFailed": "فشل نسخ الـ XDR",
+    "statusExpired": "منتهية الصلاحية",
+    "expiredResign": "منتهية الصلاحية — أعد توقيع هذه المعاملة قبل الإرسال.",
+    "expiredToast": "انتهت صلاحية هذه المعاملة الموقعة. يرجى إعادة توقيعها.",
+    "invalidXdr": "XDR موقّع غير صالح — تخلص منه وأعد التوقيع.",
+    "invalidToast": "هذه المعاملة في قائمة الانتظار غير صالحة. يرجى التخلص منها وإعادة توقيعها."
   },
   "notFound": {
     "title": "الصفحة غير موجودة",
@@ -1584,7 +1589,9 @@
     "invoiceRepaid": "تم سداد الفاتورة",
     "invoiceRepaidDesc": "تم سداد الفاتورة رقم {tokenId} بالكامل",
     "invoiceCancelled": "تم إلغاء الفاتورة",
-    "invoiceCancelledDesc": "تم إلغاء الفاتورة رقم {tokenId}"
+    "invoiceCancelledDesc": "تم إلغاء الفاتورة رقم {tokenId}",
+    "yieldDistributed": "تم توزيع العائد",
+    "yieldDistributedDesc": "تم توزيع عائد {amount} · الفاتورة رقم {tokenId}"
   },
   "fileInput": {
     "validating": "جارٍ التحقق من ملف PDF…",

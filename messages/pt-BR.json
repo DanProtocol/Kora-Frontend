@@ -1170,7 +1170,12 @@
     "retryExhaustedDesc": "Esta transação não pôde ser enviada após 5 tentativas. Copie o XDR assinado para reenviar manualmente ou descarte-o.",
     "copyXdrAriaLabel": "Copiar XDR assinado para a área de transferência",
     "xdrCopied": "XDR assinado copiado para a área de transferência",
-    "xdrCopyFailed": "Falha ao copiar o XDR"
+    "xdrCopyFailed": "Falha ao copiar o XDR",
+    "statusExpired": "Expirada",
+    "expiredResign": "Expirada — assine novamente esta transação antes de enviar.",
+    "expiredToast": "Esta transação assinada expirou. Assine novamente.",
+    "invalidXdr": "XDR assinado inválido — descarte e assine novamente.",
+    "invalidToast": "Esta transação na fila é inválida. Descarte e assine novamente."
   },
   "notFound": {
     "title": "Página não encontrada",
@@ -1611,7 +1616,9 @@
     "invoiceRepaid": "Fatura Reembolsada",
     "invoiceRepaidDesc": "A fatura #{tokenId} foi totalmente reembolsada",
     "invoiceCancelled": "Fatura Cancelada",
-    "invoiceCancelledDesc": "A fatura #{tokenId} foi cancelada"
+    "invoiceCancelledDesc": "A fatura #{tokenId} foi cancelada",
+    "yieldDistributed": "Rendimento Distribuído",
+    "yieldDistributedDesc": "{amount} de rendimento distribuído · Fatura #{tokenId}"
   },
   "fileInput": {
     "validating": "Validando PDF…",
