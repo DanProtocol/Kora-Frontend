@@ -258,12 +258,31 @@
     }
   },
   "marketplace": {
-    "presetImport": {
-      "tooLarge": "La importación supera los {max} KiB. Elige un archivo más pequeño o pega menos texto.",
-      "empty": "No hay nada que importar. Elige un archivo o pega el JSON de los preajustes exportados.",
-      "unreadable": "No se pudo leer el archivo. Vuelve a seleccionarlo.",
+    "presets": {
+      "exportFile": "Exportar preajustes",
+      "copyJson": "Copiar JSON",
+      "import": "Importar preajustes",
+      "chooseFile": "Elegir archivo…",
       "pasteLabel": "Pegar JSON de preajustes",
-      "pastePlaceholder": "Pega el JSON de preajustes exportado y haz clic en \"Aplicar importación\""
+      "pastePlaceholder": "Pega el JSON de preajustes exportado y haz clic en \"Aplicar importación\"",
+      "applyImport": "Aplicar importación",
+      "exported": "{count, plural, one {Se exportó # preajuste al archivo.} other {Se exportaron # preajustes al archivo.}}",
+      "copied": "{count, plural, one {Se copió # preajuste al portapapeles.} other {Se copiaron # preajustes al portapapeles.}}",
+      "imported": "{count, plural, one {Se importó # preajuste.} other {Se importaron # preajustes.}}",
+      "importedWithSkipped": "{imported, plural, one {Se importó # preajuste} other {Se importaron # preajustes}}, {skipped, plural, one {se omitió # duplicado} other {se omitieron # duplicados}}.",
+      "clipboardUnavailable": "El portapapeles no está disponible — usa la descarga de archivo.",
+      "errors": {
+        "empty": "No hay nada que importar. Elige un archivo o pega el JSON de los preajustes exportados.",
+        "tooLarge": "La importación supera los {max} KiB. Elige un archivo más pequeño o pega menos texto.",
+        "unreadable": "No se pudo leer el archivo. Vuelve a seleccionarlo.",
+        "invalid": "El archivo de preajustes no es válido — importación cancelada, no se cambió nada.",
+        "invalidJson": "JSON no válido — vuelve a exportar los preajustes e inténtalo de nuevo.",
+        "unsupportedVersion": "Versión de preajustes no compatible ({version}) — se esperaba la versión {expected}.",
+        "notList": "El archivo de preajustes debe contener una lista de preajustes.",
+        "noPresets": "No se encontraron preajustes en este archivo.",
+        "tooMany": "Demasiados preajustes ({count}) — el máximo es {max}.",
+        "invalidPreset": "El preajuste n.º {index} no es válido (necesita id, nombre, filtros y orden) — importación cancelada, no se cambió nada."
+      }
     },
     "title": "Mercado de Facturas",
     "subtitle": "Descubriendo oportunidades...",
