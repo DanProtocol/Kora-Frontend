@@ -123,7 +123,7 @@ export function KybGateScreen({ onVerified, onBack }: KybGateScreenProps) {
         {!isPending && (
           <div className="mt-6 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5 text-left space-y-2">
             <p className="text-xs font-semibold text-zinc-300">What you will need:</p>
-            <ul className="space-y-1.5 text-xs text-zinc-500 list-disc list-inside">
+            <ul className="space-y-1.5 text-xs text-zinc-400 list-disc list-inside">
               <li>Government-issued ID or business registration document</li>
               <li>Proof of business address</li>
               <li>Takes approximately 2 minutes</li>
@@ -148,7 +148,7 @@ export function KybGateScreen({ onVerified, onBack }: KybGateScreenProps) {
             <Button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="flex items-center gap-1.5 bg-gradient-to-r from-kora-500 to-kora-600 hover:from-kora-600 hover:to-kora-700 text-white shadow-lg shadow-kora-500/15"
+              className="flex items-center gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/15"
               data-testid="kyb-gate-cta"
             >
               {isRejected ? "Re-verify Business" : "Start Verification"}
@@ -158,7 +158,7 @@ export function KybGateScreen({ onVerified, onBack }: KybGateScreenProps) {
         </div>
 
         {/* Compliance footnote */}
-        <p className="mt-6 text-[11px] text-zinc-600 leading-relaxed max-w-xs mx-auto">
+        <p className="mt-6 text-[11px] text-zinc-400 leading-relaxed max-w-xs mx-auto">
           Verification is powered by Synaps and required under global AML/KYB compliance standards.
         </p>
       </motion.div>

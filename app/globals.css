@@ -18,7 +18,7 @@ html {
 @layer base {
   :root {
     /* Semantic color tokens (HSL components) */
-    --color-primary: 174 72% 40%;
+    --color-primary: 174 72% 28%;
     --color-primary-foreground: 0 0% 100%;
     --color-surface: 0 0% 98%;
     --color-surface-elevated: 0 0% 100%;
@@ -26,7 +26,7 @@ html {
     --color-border: 0 0% 90%;
     --color-border-subtle: 0 0% 94%;
     --color-text: 0 0% 9%;
-    --color-text-muted: 0 0% 45%;
+    --color-text-muted: 0 0% 40%;
     --color-text-subtle: 0 0% 55%;
     --color-accent: 174 72% 40%;
     --color-accent-muted: 174 72% 95%;
@@ -91,14 +91,14 @@ html {
 
   .dark {
     --color-primary: 174 72% 40%;
-    --color-primary-foreground: 0 0% 98%;
+    --color-primary-foreground: 0 0% 5%;
     --color-surface: 0 0% 3.9%;
     --color-surface-elevated: 0 0% 5%;
     --color-surface-muted: 0 0% 10%;
     --color-border: 0 0% 12%;
     --color-border-subtle: 0 0% 8%;
     --color-text: 0 0% 98%;
-    --color-text-muted: 0 0% 45%;
+    --color-text-muted: 0 0% 64%;
     --color-text-subtle: 0 0% 55%;
     --color-accent: 174 72% 40%;
     --color-accent-muted: 174 72% 15%;
@@ -107,6 +107,26 @@ html {
     --color-success: 142 71% 45%;
     --color-warning: 38 92% 50%;
     --color-info: 217 91% 60%;
+
+    /* Re-bind aliases inside `.dark` so nested dark scopes resolve dark tokens */
+    --background: var(--color-surface);
+    --foreground: var(--color-text);
+    --card: var(--color-surface-elevated);
+    --card-foreground: var(--color-text);
+    --popover: var(--color-surface-elevated);
+    --popover-foreground: var(--color-text);
+    --primary: var(--color-primary);
+    --primary-foreground: var(--color-primary-foreground);
+    --secondary: var(--color-surface-muted);
+    --secondary-foreground: var(--color-text);
+    --muted: var(--color-surface-muted);
+    --muted-foreground: var(--color-text-muted);
+    --accent: var(--color-accent);
+    --accent-foreground: var(--color-primary-foreground);
+    --destructive: var(--color-destructive);
+    --border: var(--color-border);
+    --input: var(--color-border);
+    --ring: var(--color-primary);
 
     --shadow-sm: 0 1px 2px 0 hsl(0 0% 0% / 0.3);
     --shadow-md: 0 4px 6px -1px hsl(0 0% 0% / 0.4), 0 2px 4px -2px hsl(0 0% 0% / 0.3);

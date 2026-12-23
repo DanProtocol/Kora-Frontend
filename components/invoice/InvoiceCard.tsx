@@ -59,15 +59,15 @@ const JURISDICTION_FLAGS: Record<string, string> = {
 };
 
 // Names are resolved via the "marketplace" translation namespace
-// (marketplace.jurisdictionOptions.*) at render time.
+// (marketplace.jurisdictionLabels.*) at render time.
 const getJurisdictionNames = (t: (key: string) => string): Record<string, string> => ({
-  KE: t("jurisdictionOptions.KE"),
-  NG: t("jurisdictionOptions.NG"),
-  GH: t("jurisdictionOptions.GH"),
-  ZA: t("jurisdictionOptions.ZA"),
-  US: t("jurisdictionOptions.US"),
-  EU: t("jurisdictionOptions.EU"),
-  UK: t("jurisdictionOptions.UK"),
+  KE: t("jurisdictionLabels.KE"),
+  NG: t("jurisdictionLabels.NG"),
+  GH: t("jurisdictionLabels.GH"),
+  ZA: t("jurisdictionLabels.ZA"),
+  US: t("jurisdictionLabels.US"),
+  EU: t("jurisdictionLabels.EU"),
+  UK: t("jurisdictionLabels.UK"),
 });
 
 function getFlagEmoji(countryCode: string) {

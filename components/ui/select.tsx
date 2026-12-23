@@ -446,24 +446,24 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                   renderedChips?.length ? (
                     renderedChips
                   ) : (
-                    <span className="text-zinc-500">{effectivePlaceholder}</span>
+                    <span className="text-zinc-400">{effectivePlaceholder}</span>
                   )
                 ) : selectedLabel ? (
                   <span className="text-zinc-250 font-medium">{selectedLabel}</span>
                 ) : (
-                  <span className="text-zinc-500">{effectivePlaceholder}</span>
+                  <span className="text-zinc-400">{effectivePlaceholder}</span>
                 )}
               </div>
               {isBusy ? (
                 <Loader2
                   aria-hidden="true"
-                  className="h-4 w-4 text-zinc-500 animate-spin shrink-0"
+                  className="h-4 w-4 text-zinc-400 animate-spin shrink-0"
                 />
               ) : (
                 <ChevronDown
                   aria-hidden="true"
                   className={cn(
-                    "h-4 w-4 text-zinc-500 transition-transform duration-200",
+                    "h-4 w-4 text-zinc-400 transition-transform duration-200",
                     isOpen && "rotate-185"
                   )}
                 />
@@ -499,14 +499,14 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
               {/* Search input field */}
               {(isSearchable || loadOptions) && (
                 <div className="flex items-center gap-2 border-b border-zinc-900 px-2 py-1.5 shrink-0">
-                  <Search className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+                  <Search className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
                   <input
                     type="text"
                     placeholder={searchPlaceholder}
                     aria-label={searchPlaceholder}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-zinc-500 disabled:cursor-not-allowed"
+                    className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-zinc-400 disabled:cursor-not-allowed"
                     disabled={disabled}
                     autoFocus
                   />
@@ -514,7 +514,7 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
-                      className="text-zinc-500 hover:text-zinc-300"
+                      className="text-zinc-400 hover:text-zinc-300"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -532,7 +532,7 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                 className="overflow-y-auto max-h-52 flex-1 p-1 space-y-0.5"
               >
                 {isBusy ? (
-                  <div className="flex items-center justify-center py-6 text-zinc-500 text-xs gap-1.5">
+                  <div className="flex items-center justify-center py-6 text-zinc-400 text-xs gap-1.5">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     {loadingText}
                   </div>
@@ -551,9 +551,9 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                     </button>
                   </div>
                 ) : loadOptions && filteredOptions.length === 0 ? (
-                  <div className="py-4 text-center text-xs text-zinc-500">No results found</div>
+                  <div className="py-4 text-center text-xs text-zinc-400">No results found</div>
                 ) : !loadOptions && filteredOptions.length === 0 ? (
-                  <div className="py-4 text-center text-xs text-zinc-500">No options match query</div>
+                  <div className="py-4 text-center text-xs text-zinc-400">No options match query</div>
                 ) : (
                   filteredOptions.map((opt, index) => {
                     if ("options" in opt && Array.isArray(opt.options)) {
@@ -564,7 +564,7 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                           aria-label={opt.label}
                           className="space-y-0.5"
                         >
-                          <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 border-t border-zinc-900/40 first:border-t-0">
+                          <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400 border-t border-zinc-900/40 first:border-t-0">
                             {opt.label}
                           </div>
                           {opt.options.map((subOpt) => (

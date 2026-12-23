@@ -62,8 +62,9 @@ const RTL_LOCALES: ReadonlySet<string> = new Set(["ar"]);
  * the correct `lang`/`dir` attributes. Middleware sets `x-kora-locale` from
  * the cookie / Accept-Language; fall back to the default locale when absent.
  */
-function resolveServerLocale(): Locale {
-  const headerLocale = headers().get("x-kora-locale");
+async function resolveServerLocale(): Promise<Locale> {
+  const headerStore = await headers();
+  const headerLocale = headerStore.get("x-kora-locale");
   if (headerLocale && (locales as readonly string[]).includes(headerLocale)) {
     return headerLocale as Locale;
   }
@@ -168,8 +169,8 @@ export const viewport: Viewport = {
   themeColor: buildViewportThemeColor(),
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = resolveServerLocale();
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await resolveServerLocale();
   const dir = RTL_LOCALES.has(locale) ? "rtl" : "ltr";
 
   return (

@@ -677,6 +677,8 @@ export interface InvoiceStoreState {
   comparisonList: string[];
   /** In-memory wizard draft envelope (autosaved to storage). */
   invoiceDraft: InvoiceDraftEnvelope | null;
+  /** Flat draft view kept in sync with `invoiceDraft` for the wizard form. */
+  createDraft: InvoiceCreateDraft | null;
   /** Pending conflict awaiting user resolution. */
   invoiceDraftConflict: InvoiceDraftConflict | null;
   setInvoices: (invoices: Invoice[]) => void;
@@ -713,6 +715,10 @@ export interface InvoiceStoreState {
   updateInvoiceFunding: (id: string, newTotalRaised: number) => void;
   /** Autosave the wizard draft (bumps version, persists to storage). */
   saveInvoiceDraft: (data: InvoiceCreateDraft) => void;
+  /** Merge a partial draft from the wizard form and autosave it. */
+  setCreateDraft: (draft: Partial<InvoiceCreateDraft>) => void;
+  /** Clear the wizard draft after submit or explicit discard. */
+  clearCreateDraft: () => void;
   /** Restore the persisted draft on wizard mount; surfaces conflicts. */
   restoreInvoiceDraft: () => InvoiceDraftEnvelope | null;
   /** Resolve a pending conflict by keeping the local or remote draft. */
@@ -736,6 +742,7 @@ export const useInvoiceStore = create<InvoiceStoreState>()(
       savedPresets: [],
       comparisonList: [],
       invoiceDraft: null,
+      createDraft: null,
       invoiceDraftConflict: null,
       setInvoices: (invoices) => set({ invoices }),
       setFunding: (funding) => set({ funding }),
@@ -857,7 +864,14 @@ export const useInvoiceStore = create<InvoiceStoreState>()(
         const current = get().invoiceDraft;
         const nextVersion = (current?.version ?? 0) + 1;
         const envelope = writePersistedInvoiceDraft(data, nextVersion);
-        set({ invoiceDraft: envelope });
+        set({ invoiceDraft: envelope, createDraft: data });
+      },
+      setCreateDraft: (draft) => {
+        const merged = { ...(get().createDraft ?? {}), ...draft } as InvoiceCreateDraft;
+        get().saveInvoiceDraft(merged);
+      },
+      clearCreateDraft: () => {
+        get().clearInvoiceDraft();
       },
       restoreInvoiceDraft: () => {
         const persisted = readPersistedInvoiceDraft();
@@ -867,26 +881,38 @@ export const useInvoiceStore = create<InvoiceStoreState>()(
           set({ invoiceDraftConflict: { local, remote: persisted } });
           return local;
         }
-        set({ invoiceDraft: persisted, invoiceDraftConflict: null });
+        set({
+          invoiceDraft: persisted,
+          createDraft: persisted.data,
+          invoiceDraftConflict: null,
+        });
         return persisted;
       },
       resolveInvoiceDraftConflict: (choice) => {
         const conflict = get().invoiceDraftConflict;
         if (!conflict) return;
         if (choice === "remote") {
-          set({ invoiceDraft: conflict.remote, invoiceDraftConflict: null });
+          set({
+            invoiceDraft: conflict.remote,
+            createDraft: conflict.remote.data,
+            invoiceDraftConflict: null,
+          });
         } else {
           // Keep local but bump past remote so it wins on next autosave.
           const envelope = writePersistedInvoiceDraft(
             conflict.local.data,
             conflict.remote.version + 1
           );
-          set({ invoiceDraft: envelope, invoiceDraftConflict: null });
+          set({
+            invoiceDraft: envelope,
+            createDraft: envelope.data,
+            invoiceDraftConflict: null,
+          });
         }
       },
       clearInvoiceDraft: () => {
         clearPersistedInvoiceDraft();
-        set({ invoiceDraft: null, invoiceDraftConflict: null });
+        set({ invoiceDraft: null, createDraft: null, invoiceDraftConflict: null });
       },
     }),
     {

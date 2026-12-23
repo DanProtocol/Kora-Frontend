@@ -60,6 +60,47 @@ contract:
 
 The panel is conditionally rendered (removed from the DOM when closed), so `aria-controls` references a live element only while the panel is open — matching the pattern used in `Navbar.tsx`.
 
+## Accessibility audits: settings, invoice wizard, secondary market (issue #1393)
+
+`e2e/a11y-audit.spec.ts` now audits the routes that previously had no automated
+axe coverage, in the states real users encounter:
+
+- **`/settings`** — connected preferences view and the disconnected "connect
+  your wallet" gate.
+- **`/invoice/create`** — each wizard step (Invoice Details, Financing Terms,
+  Upload & Review) plus the unverified KYB gate interstitial when
+  `kyb-mint-gate` is enabled. Tests wait for Framer Motion fades to settle
+  before axe samples colors, stub the external Pinata health probe so audits
+  are deterministic, and dismiss first-visit onboarding/changelog overlays.
+- **`/secondary`** — the enabled secondary-market route and the flag-off
+  maintenance fallback.
+
+The accessibility workflow (`.github/workflows/a11y.yml`) builds with
+`NEXT_PUBLIC_ENABLE_SECONDARY_MARKET=true` and
+`NEXT_PUBLIC_ENABLE_KYB_MINT_GATE=true` so production-mode audits exercise both
+routes. Locally, tests use the runtime override store for the same flags.
+
+Supporting fixes required by these audits:
+
+- `lib/featureFlags.ts` reads each `NEXT_PUBLIC_ENABLE_*` variable statically so
+  Next.js inlines it into the client bundle; a dynamic `process.env[name]`
+  lookup always resolved to `undefined` in the browser.
+- Dark-only surfaces (`/secondary`, `/invoice/create`, `KybGateScreen`) are
+  wrapped in a scoped `.dark` container with an opaque dark backdrop, and the
+  semantic color aliases are re-bound inside `.dark` so nested dark scopes
+  inherit dark tokens. Low-contrast `zinc-500`/`zinc-600` text was raised to
+  `zinc-400`, the navbar's translucent background was raised to `bg-background/95`,
+  and the KYB primary CTA uses the contrast-safe primary tokens.
+- Stale translation keys on `/invoice/create`, the marketplace filters, and
+  invoice cards now point at the existing `marketplace.categoryLabels.*` /
+  `marketplace.jurisdictionLabels.*` keys; missing onboarding persona and SME
+  tour keys were added to all four locales.
+- Hydration and dev-console errors that surfaced as unreadable Next.js dev
+  overlays were fixed (async `headers()` locale resolution, explicit `timeZone`
+  for next-intl, deterministic provider hydration, deferred query-cache state
+  sync, and static Web Vitals panel positioning). No axe rules are disabled and
+  no violations are excluded for these routes.
+
 ## Reduced-motion behavior
 
 The data table sticky header respects `prefers-reduced-motion` through

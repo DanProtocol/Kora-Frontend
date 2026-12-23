@@ -138,7 +138,7 @@ function useDraggable(initialPos: Position) {
     };
   }, []);
 
-  return { pos, onMouseDown };
+  return { pos, setPos, onMouseDown };
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -155,10 +155,12 @@ function WebVitalsPanelInner() {
   const [collapsed, setCollapsed] = useState(false);
   const [visible, setVisible] = useState(true);
 
-  const { pos, onMouseDown } = useDraggable({
-    x: 16,
-    y: typeof window !== "undefined" ? window.innerHeight - 260 : 0,
-  });
+  const { pos, setPos, onMouseDown } = useDraggable({ x: 16, y: 0 });
+
+  // Position at the bottom-left after hydration so SSR and client markup match.
+  useEffect(() => {
+    setPos({ x: 16, y: Math.max(8, window.innerHeight - 260) });
+  }, [setPos]);
 
   // Listen for vitals metrics via event bus
   useEffect(() => {
@@ -199,29 +201,25 @@ function WebVitalsPanelInner() {
       aria-label="Web Vitals Dev Panel"
     >
       {/* Drag handle + header */}
-      <div
-        className="flex items-center justify-between px-3 py-2 rounded-t-xl hover:bg-zinc-900/60 transition-colors"
-        role="button"
-        aria-expanded={!collapsed}
-        aria-controls="web-vitals-body"
-        tabIndex={0}
-        onKeyDown={(e) => e.key === "Enter" && setCollapsed((c) => !c)}
-      >
+      <div className="flex items-center justify-between px-3 py-2 rounded-t-xl hover:bg-zinc-900/60 transition-colors">
         {/* Drag grip */}
         <div
-          className="cursor-grab active:cursor-grabbing p-0.5 -ml-1 mr-1 text-zinc-600 hover:text-zinc-400 transition-colors"
+          className="cursor-grab active:cursor-grabbing p-0.5 -ml-1 mr-1 text-zinc-400 hover:text-zinc-200 transition-colors"
           onMouseDown={onMouseDown}
-          aria-label="Drag to reposition panel"
           title="Drag to move"
+          aria-hidden="true"
         >
           <GripVertical className="h-3.5 w-3.5" />
         </div>
 
-        <div
-          className="flex items-center gap-2 flex-1 cursor-pointer"
+        <button
+          type="button"
+          className="flex items-center gap-2 flex-1 cursor-pointer text-left"
+          aria-expanded={!collapsed}
+          aria-controls="web-vitals-body"
           onClick={() => setCollapsed((c) => !c)}
         >
-          <Activity className="h-3.5 w-3.5 text-teal-400" />
+          <Activity className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
           <span className="font-semibold text-zinc-200 tracking-wide">Web Vitals</span>
           {entries.length > 0 && (
             <span
@@ -235,13 +233,13 @@ function WebVitalsPanelInner() {
               {RATING_LABEL[overallBadge]}
             </span>
           )}
-        </div>
+        </button>
 
         <div className="flex items-center gap-1">
           <button
             onClick={() => setCollapsed((c) => !c)}
             aria-label={collapsed ? "Expand Web Vitals panel" : "Collapse Web Vitals panel"}
-            className="rounded p-0.5 hover:bg-zinc-800 text-zinc-500 hover:text-zinc-300 transition-colors"
+            className="rounded p-0.5 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors"
           >
             {collapsed ? (
               <ChevronUp className="h-3.5 w-3.5" />
@@ -250,7 +248,7 @@ function WebVitalsPanelInner() {
             )}
           </button>
           <button
-            className="rounded p-0.5 hover:bg-zinc-800 text-zinc-500 hover:text-zinc-300 transition-colors"
+            className="rounded p-0.5 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors"
             onClick={() => setVisible(false)}
             aria-label="Hide Web Vitals panel (Ctrl+Shift+V to reopen)"
           >
@@ -263,10 +261,10 @@ function WebVitalsPanelInner() {
       {!collapsed && (
         <div id="web-vitals-body" className="px-3 pb-3 pt-1 space-y-1.5">
           {entries.length === 0 ? (
-            <p className="text-zinc-500 text-[10px] py-2 text-center">
+            <p className="text-zinc-400 text-[10px] py-2 text-center">
               Waiting for metrics…
               <br />
-              <span className="text-zinc-600">Navigate or interact with the page</span>
+              <span className="text-zinc-400">Navigate or interact with the page</span>
             </p>
           ) : (
             entries.map((entry) => {
@@ -286,9 +284,9 @@ function WebVitalsPanelInner() {
                     <span
                       className={cn(
                         "text-[9px] font-bold uppercase tracking-wider px-1 rounded",
-                        entry.rating === "good" && "text-emerald-500/70",
-                        entry.rating === "needs-improvement" && "text-amber-500/70",
-                        entry.rating === "poor" && "text-red-500/70"
+                        entry.rating === "good" && "text-emerald-400",
+                        entry.rating === "needs-improvement" && "text-amber-400",
+                        entry.rating === "poor" && "text-red-400"
                       )}
                     >
                       {RATING_LABEL[entry.rating]}
@@ -301,7 +299,7 @@ function WebVitalsPanelInner() {
 
           {/* Legend */}
           {entries.length > 0 && (
-            <div className="pt-1 border-t border-zinc-800 flex items-center justify-between text-[9px] text-zinc-600">
+            <div className="pt-1 border-t border-zinc-800 flex items-center justify-between text-[9px] text-zinc-400">
               <span className="flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> good
               </span>
@@ -314,7 +312,7 @@ function WebVitalsPanelInner() {
             </div>
           )}
 
-          <div className="pt-1 border-t border-zinc-800 text-[9px] text-zinc-700 text-center">
+          <div className="pt-1 border-t border-zinc-800 text-[9px] text-zinc-400 text-center">
             Ctrl+Shift+V to toggle
           </div>
         </div>
