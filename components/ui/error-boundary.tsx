@@ -2,6 +2,7 @@
 
 import React from "react";
 import { AlertTriangle, WifiOff, FileWarning, RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
 // ─── Error type detection ─────────────────────────────────────────────────────
@@ -19,22 +20,10 @@ function classifyError(error: Error): ErrorKind {
   return "unexpected";
 }
 
-const ERROR_CONFIG: Record<ErrorKind, { icon: React.ElementType; title: string; description: string }> = {
-  network: {
-    icon: WifiOff,
-    title: "Connection error",
-    description: "Unable to reach the network. Check your connection and try again.",
-  },
-  contract: {
-    icon: FileWarning,
-    title: "Contract error",
-    description: "A smart contract call failed. The transaction may have been rejected or the contract is unavailable.",
-  },
-  unexpected: {
-    icon: AlertTriangle,
-    title: "Something went wrong",
-    description: "An unexpected error occurred. Our team has been notified.",
-  },
+const ERROR_ICON: Record<ErrorKind, React.ElementType> = {
+  network: WifiOff,
+  contract: FileWarning,
+  unexpected: AlertTriangle,
 };
 
 // ─── Fallback UI ──────────────────────────────────────────────────────────────
@@ -46,16 +35,19 @@ interface ErrorFallbackProps {
 }
 
 export function ErrorFallback({ error, reset, compact = false }: ErrorFallbackProps) {
-  const kind = classifyError(error);
-  const { icon: Icon, title, description } = ERROR_CONFIG[kind];
+  const t = useTranslations("error");
+  const tCommon = useTranslations("common");
+  const Icon = ERROR_ICON[classifyError(error)];
+  const title = t("title");
+  const description = t("description");
 
   if (compact) {
     return (
       <div className="flex items-center gap-3 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm">
-        <Icon className="h-4 w-4 shrink-0 text-destructive" />
+        <Icon className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
         <span className="text-destructive">{title}</span>
         <button onClick={reset} className="ml-auto text-xs text-muted-foreground underline hover:text-foreground">
-          Retry
+          {tCommon("retry")}
         </button>
       </div>
     );
@@ -64,7 +56,7 @@ export function ErrorFallback({ error, reset, compact = false }: ErrorFallbackPr
   return (
     <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-xl border border-zinc-800 bg-zinc-900/40 px-6 py-12 text-center">
       <div className="flex h-14 w-14 items-center justify-center rounded-full border border-zinc-700 bg-zinc-800">
-        <Icon className="h-7 w-7 text-zinc-400" />
+        <Icon className="h-7 w-7 text-zinc-400" aria-hidden="true" />
       </div>
       <div className="space-y-1">
         <p className="text-base font-semibold text-zinc-100">{title}</p>
@@ -76,7 +68,7 @@ export function ErrorFallback({ error, reset, compact = false }: ErrorFallbackPr
         </p>
       )}
       <Button size="sm" variant="outline" onClick={reset} className="gap-2">
-        <RefreshCw className="h-3.5 w-3.5" /> Try Again
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {t("tryAgain")}
       </Button>
     </div>
   );

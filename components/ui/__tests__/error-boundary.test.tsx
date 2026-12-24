@@ -1,19 +1,37 @@
 /**
- * Component tests for ErrorBoundary and ErrorFallback (#824).
+ * Component tests for ErrorBoundary and ErrorFallback (#824, #1391).
  *
- * Covers network / contract / generic error kinds, compact and full variants,
- * custom fallbacks, onError reporting, and reset recovery.
+ * Covers localized defaults, error kinds, compact and full variants, custom
+ * fallbacks, onError reporting, and reset recovery.
  */
 
 import React, { useState } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
 import { ErrorBoundary, ErrorFallback } from "../error-boundary";
+import enMessages from "@/messages/en.json";
+import esMessages from "@/messages/es.json";
+import arMessages from "@/messages/ar.json";
+import ptBRMessages from "@/messages/pt-BR.json";
 
-const NETWORK_TITLE = "Connection error";
-const CONTRACT_TITLE = "Contract error";
-const GENERIC_TITLE = "Something went wrong";
+const TITLE = enMessages.error.title;
+const DESCRIPTION = enMessages.error.description;
+const TRY_AGAIN = enMessages.error.tryAgain;
+const RETRY = enMessages.common.retry;
+
+function renderWithIntl(
+  ui: React.ReactElement,
+  locale = "en",
+  messages: typeof enMessages = enMessages,
+) {
+  return render(
+    <NextIntlClientProvider locale={locale} messages={messages}>
+      {ui}
+    </NextIntlClientProvider>,
+  );
+}
 
 function Thrower({ message }: { message: string }): React.ReactElement {
   throw new Error(message);
@@ -22,37 +40,71 @@ function Thrower({ message }: { message: string }): React.ReactElement {
 describe("ErrorFallback", () => {
   describe("error kinds", () => {
     it.each(["Failed to fetch", "Network request failed", "Request timeout", "fetch aborted"])(
-      "classifies %j as a network error",
+      "renders the localized fallback for network error %j",
       (message) => {
-        render(<ErrorFallback error={new Error(message)} reset={vi.fn()} />);
+        renderWithIntl(<ErrorFallback error={new Error(message)} reset={vi.fn()} />);
 
-        expect(screen.getByText(NETWORK_TITLE)).toBeInTheDocument();
-        expect(screen.getByText(/Unable to reach the network/i)).toBeInTheDocument();
+        expect(screen.getByText(TITLE)).toBeInTheDocument();
+        expect(screen.getByText(DESCRIPTION)).toBeInTheDocument();
       }
     );
 
     it.each(["Soroban RPC error", "contract panicked", "Simulation failed", "Stellar tx rejected", "bad XDR"])(
-      "classifies %j as a contract error",
+      "renders the localized fallback for contract error %j",
       (message) => {
-        render(<ErrorFallback error={new Error(message)} reset={vi.fn()} />);
+        renderWithIntl(<ErrorFallback error={new Error(message)} reset={vi.fn()} />);
 
-        expect(screen.getByText(CONTRACT_TITLE)).toBeInTheDocument();
-        expect(screen.getByText(/A smart contract call failed/i)).toBeInTheDocument();
+        expect(screen.getByText(TITLE)).toBeInTheDocument();
+        expect(screen.getByText(DESCRIPTION)).toBeInTheDocument();
       }
     );
 
     it("falls back to the generic kind for unrecognised errors", () => {
-      render(<ErrorFallback error={new Error("Cannot read properties of null")} reset={vi.fn()} />);
+      renderWithIntl(
+        <ErrorFallback error={new Error("Cannot read properties of null")} reset={vi.fn()} />,
+      );
 
-      expect(screen.getByText(GENERIC_TITLE)).toBeInTheDocument();
-      expect(screen.getByText(/An unexpected error occurred/i)).toBeInTheDocument();
+      expect(screen.getByText(TITLE)).toBeInTheDocument();
+      expect(screen.getByText(DESCRIPTION)).toBeInTheDocument();
     });
 
-    it("prefers network over contract when both keywords appear", () => {
-      render(<ErrorFallback error={new Error("contract call timeout")} reset={vi.fn()} />);
+    it("handles errors matching both network and contract keywords", () => {
+      renderWithIntl(<ErrorFallback error={new Error("contract call timeout")} reset={vi.fn()} />);
 
-      expect(screen.getByText(NETWORK_TITLE)).toBeInTheDocument();
-      expect(screen.queryByText(CONTRACT_TITLE)).not.toBeInTheDocument();
+      expect(screen.getByText(TITLE)).toBeInTheDocument();
+    });
+  });
+
+  describe("localization", () => {
+    it.each([
+      ["es", esMessages],
+      ["ar", arMessages],
+      ["pt-BR", ptBRMessages],
+    ])("renders %s copy from the existing error namespace", (locale, messages) => {
+      renderWithIntl(
+        <ErrorFallback error={new Error("boom")} reset={vi.fn()} />,
+        locale,
+        messages as typeof enMessages,
+      );
+
+      expect(screen.getByText(messages.error.title)).toBeInTheDocument();
+      expect(screen.getByText(messages.error.description)).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: messages.error.tryAgain }),
+      ).toBeInTheDocument();
+    });
+
+    it("localizes the compact Retry action", () => {
+      renderWithIntl(
+        <ErrorFallback error={new Error("Failed to fetch")} reset={vi.fn()} compact />,
+        "es",
+        esMessages as typeof enMessages,
+      );
+
+      expect(screen.getByText(esMessages.error.title)).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: esMessages.common.retry }),
+      ).toBeInTheDocument();
     });
   });
 
@@ -60,21 +112,21 @@ describe("ErrorFallback", () => {
     it("calls reset from the Try Again button", async () => {
       const reset = vi.fn();
       const user = userEvent.setup();
-      render(<ErrorFallback error={new Error("boom")} reset={reset} />);
+      renderWithIntl(<ErrorFallback error={new Error("boom")} reset={reset} />);
 
-      await user.click(screen.getByRole("button", { name: /Try Again/i }));
+      await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
       expect(reset).toHaveBeenCalledTimes(1);
     });
 
     it("calls reset from the compact Retry button", async () => {
       const reset = vi.fn();
       const user = userEvent.setup();
-      render(<ErrorFallback error={new Error("Failed to fetch")} reset={reset} compact />);
+      renderWithIntl(<ErrorFallback error={new Error("Failed to fetch")} reset={reset} compact />);
 
-      expect(screen.getByText(NETWORK_TITLE)).toBeInTheDocument();
-      expect(screen.queryByText(/Unable to reach the network/i)).not.toBeInTheDocument();
+      expect(screen.getByText(TITLE)).toBeInTheDocument();
+      expect(screen.queryByText(DESCRIPTION)).not.toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: "Retry" }));
+      await user.click(screen.getByRole("button", { name: RETRY }));
       expect(reset).toHaveBeenCalledTimes(1);
     });
   });
@@ -86,14 +138,14 @@ describe("ErrorFallback", () => {
 
     it("shows the raw message in development", () => {
       vi.stubEnv("NODE_ENV", "development");
-      render(<ErrorFallback error={new Error("secret stack detail")} reset={vi.fn()} />);
+      renderWithIntl(<ErrorFallback error={new Error("secret stack detail")} reset={vi.fn()} />);
 
       expect(screen.getByText("secret stack detail")).toBeInTheDocument();
     });
 
     it("hides the raw message outside development", () => {
       vi.stubEnv("NODE_ENV", "production");
-      render(<ErrorFallback error={new Error("secret stack detail")} reset={vi.fn()} />);
+      renderWithIntl(<ErrorFallback error={new Error("secret stack detail")} reset={vi.fn()} />);
 
       expect(screen.queryByText("secret stack detail")).not.toBeInTheDocument();
     });
@@ -112,48 +164,63 @@ describe("ErrorBoundary", () => {
   });
 
   it("renders children when nothing throws", () => {
-    render(
+    renderWithIntl(
       <ErrorBoundary>
         <p>Healthy content</p>
-      </ErrorBoundary>
+      </ErrorBoundary>,
     );
 
     expect(screen.getByText("Healthy content")).toBeInTheDocument();
   });
 
   it.each([
-    ["Failed to fetch", NETWORK_TITLE],
-    ["Soroban simulation failed", CONTRACT_TITLE],
-    ["undefined is not a function", GENERIC_TITLE],
-  ])("renders the default fallback for %j", (message, title) => {
-    render(
+    "Failed to fetch",
+    "Soroban simulation failed",
+    "undefined is not a function",
+  ])("renders the localized default fallback for %j", (message) => {
+    renderWithIntl(
       <ErrorBoundary>
         <Thrower message={message} />
-      </ErrorBoundary>
+      </ErrorBoundary>,
     );
 
-    expect(screen.getByText(title)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Try Again/i })).toBeInTheDocument();
+    expect(screen.getByText(TITLE)).toBeInTheDocument();
+    expect(screen.getByText(DESCRIPTION)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: TRY_AGAIN })).toBeInTheDocument();
   });
 
   it("renders the compact fallback when compact is set", () => {
-    render(
+    renderWithIntl(
       <ErrorBoundary compact>
         <Thrower message="Soroban error" />
-      </ErrorBoundary>
+      </ErrorBoundary>,
     );
 
-    expect(screen.getByText(CONTRACT_TITLE)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Try Again/i })).not.toBeInTheDocument();
+    expect(screen.getByText(TITLE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: RETRY })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: TRY_AGAIN })).not.toBeInTheDocument();
+  });
+
+  it("renders localized fallback copy for a non-English locale", () => {
+    renderWithIntl(
+      <ErrorBoundary>
+        <Thrower message="boom" />
+      </ErrorBoundary>,
+      "ar",
+      arMessages as typeof enMessages,
+    );
+
+    expect(screen.getByText(arMessages.error.title)).toBeInTheDocument();
+    expect(screen.getByText(arMessages.error.description)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: arMessages.error.tryAgain })).toBeInTheDocument();
   });
 
   it("logs and reports the error through onError", () => {
     const onError = vi.fn();
-    render(
+    renderWithIntl(
       <ErrorBoundary onError={onError}>
         <Thrower message="reported failure" />
-      </ErrorBoundary>
+      </ErrorBoundary>,
     );
 
     expect(onError).toHaveBeenCalledTimes(1);
@@ -164,16 +231,16 @@ describe("ErrorBoundary", () => {
     expect(consoleErrorSpy).toHaveBeenCalledWith("[ErrorBoundary]", error, info.componentStack);
   });
 
-  it("uses a custom fallback with the error and reset", () => {
+  it("uses a custom fallback with the error and reset without needing translations", () => {
     const fallback = vi.fn((error: Error) => <p>Custom: {error.message}</p>);
     render(
       <ErrorBoundary fallback={fallback}>
         <Thrower message="custom failure" />
-      </ErrorBoundary>
+      </ErrorBoundary>,
     );
 
     expect(screen.getByText("Custom: custom failure")).toBeInTheDocument();
-    expect(screen.queryByText(GENERIC_TITLE)).not.toBeInTheDocument();
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
     expect(fallback).toHaveBeenCalledWith(expect.any(Error), expect.any(Function));
   });
 
@@ -209,14 +276,14 @@ describe("ErrorBoundary", () => {
 
   it("shows the fallback again if children still throw after reset", async () => {
     const user = userEvent.setup();
-    render(
+    renderWithIntl(
       <ErrorBoundary>
         <Thrower message="Failed to fetch" />
-      </ErrorBoundary>
+      </ErrorBoundary>,
     );
 
-    await user.click(screen.getByRole("button", { name: /Try Again/i }));
+    await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
-    expect(screen.getByText(NETWORK_TITLE)).toBeInTheDocument();
+    expect(screen.getByText(TITLE)).toBeInTheDocument();
   });
 });

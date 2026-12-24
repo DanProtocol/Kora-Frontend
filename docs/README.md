@@ -61,6 +61,10 @@ contract:
 
 The panel is conditionally rendered (removed from the DOM when closed), so `aria-controls` references a live element only while the panel is open — matching the pattern used in `Navbar.tsx`.
 
+## ErrorBoundary localization (issue #1391)
+
+`components/ui/error-boundary.tsx` renders its default fallback through the client `ErrorFallback` component using the existing `error` namespace keys (`title`, `description`, `tryAgain`) and `common.retry` for the compact action. Component-level crashes therefore follow the same localized copy as `app/error.tsx` across all four locales while preserving error classification icons, `onError` reporting, reset behavior, and custom `fallback` render props (which bypass the localized default and need no translations).
+
 ## Reduced-motion behavior
 
 The data table sticky header respects `prefers-reduced-motion` through
