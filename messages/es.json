@@ -1390,6 +1390,8 @@
     "noResults": "Sin resultados para \"{query}\"",
     "selectOption": "Seleccionar opción...",
     "selectDate": "Seleccionar fecha...",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
     "searchOptions": "Buscar opciones..."
   },
   "verification": {
@@ -1646,6 +1648,9 @@
     "back": "Atrás",
     "next": "Siguiente",
     "finish": "Finalizar",
+    "selectPersona": "Seleccionar perfil",
+    "personaInvestor": "Inversionista",
+    "personaSme": "PYME",
     "steps": {
       "findOpportunityTitle": "Encuentra la oportunidad correcta",
       "findOpportunityBody": "Busca por deudor, número de factura o jurisdicción para filtrar el mercado.",
@@ -1656,7 +1661,13 @@
       "trackPortfolioTitle": "Sigue tu portafolio",
       "trackPortfolioBody": "Usa el panel de inversor para monitorear posiciones, pagos y rendimiento generado.",
       "viewAnalyticsTitle": "Explore portfolio analytics",
-      "viewAnalyticsBody": "Dive into charts, yield projections, vintage cohorts, and export your full portfolio data from the Analytics page."
+      "viewAnalyticsBody": "Dive into charts, yield projections, vintage cohorts, and export your full portfolio data from the Analytics page.",
+      "mintInvoiceTitle": "Crea una factura",
+      "mintInvoiceBody": "Inicia una nueva factura desde el botón Crear factura cuando estés listo para obtener financiamiento.",
+      "smeDashboardTitle": "Supervisa tu panel de PYME",
+      "smeDashboardBody": "Controla el progreso de financiamiento, los pagos y la actividad de los inversores desde el panel de PYME.",
+      "marketplaceVisibilityTitle": "Revisa la visibilidad en el mercado",
+      "marketplaceVisibilityBody": "Comprueba cómo aparecen tus facturas publicadas ante los inversores en el mercado."
     }
   },
   "invoiceCard": {
@@ -1983,6 +1994,7 @@
     "acceptTransfer": "Aceptar Transferencia",
     "listingAria": "Listado secundario para {invoiceNumber}",
     "listingAriaStale": "Listado secundario para {invoiceNumber} — no disponible, posición transferida",
+    "sortAria": "Ordenar ofertas del mercado secundario",
     "acceptDialog": {
       "title": "Aceptar Transferencia de Posición",
       "description": "Revisa los detalles de la posición antes de aceptar esta transferencia en el mercado secundario.",

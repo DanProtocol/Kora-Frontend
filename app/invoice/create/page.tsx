@@ -69,27 +69,27 @@ export default function CreateInvoicePage() {
   const STEPS = [t("steps.details"), t("steps.terms"), t("steps.review")];
 
   const JURISDICTION_OPTIONS = [
-    { value: "KE", label: tMarketplace("jurisdictionOptions.KE") },
-    { value: "NG", label: tMarketplace("jurisdictionOptions.NG") },
-    { value: "GH", label: tMarketplace("jurisdictionOptions.GH") },
-    { value: "ZA", label: tMarketplace("jurisdictionOptions.ZA") },
-    { value: "US", label: tMarketplace("jurisdictionOptions.US") },
-    { value: "EU", label: tMarketplace("jurisdictionOptions.EU") },
-    { value: "UK", label: tMarketplace("jurisdictionOptions.UK") },
-    { value: "OTHER", label: tMarketplace("jurisdictionOptions.OTHER") },
+    { value: "KE", label: tMarketplace("jurisdictionLabels.KE") },
+    { value: "NG", label: tMarketplace("jurisdictionLabels.NG") },
+    { value: "GH", label: tMarketplace("jurisdictionLabels.GH") },
+    { value: "ZA", label: tMarketplace("jurisdictionLabels.ZA") },
+    { value: "US", label: tMarketplace("jurisdictionLabels.US") },
+    { value: "EU", label: tMarketplace("jurisdictionLabels.EU") },
+    { value: "UK", label: tMarketplace("jurisdictionLabels.UK") },
+    { value: "OTHER", label: tMarketplace("jurisdictionLabels.OTHER") },
   ];
 
   const CATEGORY_OPTIONS = [
-    { value: "technology", label: tMarketplace("categoryOptions.technology") },
-    { value: "agriculture", label: tMarketplace("categoryOptions.agriculture") },
-    { value: "healthcare", label: tMarketplace("categoryOptions.healthcare") },
-    { value: "construction", label: tMarketplace("categoryOptions.construction") },
-    { value: "energy", label: tMarketplace("categoryOptions.energy") },
-    { value: "logistics", label: tMarketplace("categoryOptions.logistics") },
-    { value: "manufacturing", label: tMarketplace("categoryOptions.manufacturing") },
-    { value: "retail", label: tMarketplace("categoryOptions.retail") },
-    { value: "finance", label: tMarketplace("categoryOptions.finance") },
-    { value: "other", label: tMarketplace("categoryOptions.other") },
+    { value: "technology", label: tMarketplace("categoryLabels.technology") },
+    { value: "agriculture", label: tMarketplace("categoryLabels.agriculture") },
+    { value: "healthcare", label: tMarketplace("categoryLabels.healthcare") },
+    { value: "construction", label: tMarketplace("categoryLabels.construction") },
+    { value: "energy", label: tMarketplace("categoryLabels.energy") },
+    { value: "logistics", label: tMarketplace("categoryLabels.logistics") },
+    { value: "manufacturing", label: tMarketplace("categoryLabels.manufacturing") },
+    { value: "retail", label: tMarketplace("categoryLabels.retail") },
+    { value: "finance", label: tMarketplace("categoryLabels.finance") },
+    { value: "other", label: tMarketplace("categoryLabels.other") },
   ];
 
   const PRIVACY_OPTIONS = [
@@ -112,7 +112,8 @@ export default function CreateInvoicePage() {
   // ─────────────────────────────────────────────────────────────────────────
   const { isConnected, address } = useWallet();
   const { setWalletModalOpen } = useUIStore();
-  const { createDraft, setCreateDraft, clearCreateDraft } = useInvoiceStore();
+  const { createDraft, setCreateDraft, clearCreateDraft, restoreInvoiceDraft } =
+    useInvoiceStore();
   const { execute, status: txStatus, error: txError, reset: resetTxState } = useTransaction();
   const { simulationDialogProps, onSimulationPreview } = useTxSimulation();
 
@@ -207,6 +208,14 @@ export default function CreateInvoicePage() {
   // that form default values never silently overwrite the persisted draft.
   const [isDraftResolved, setIsDraftResolved] = useState(false);
   const [showDraftBanner, setShowDraftBanner] = useState(false);
+  const [draftStoreReady, setDraftStoreReady] = useState(false);
+
+  useEffect(() => {
+    restoreInvoiceDraft?.();
+    setDraftStoreReady(true);
+    // Restore once on mount; the store method is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const isDraftNonEmpty = useMemo(() => {
     if (!createDraft) return false;
@@ -224,18 +233,16 @@ export default function CreateInvoicePage() {
       const v = createDraft[k];
       return v !== undefined && v !== null && v !== "" && v !== 0;
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [createDraft]);
 
   useEffect(() => {
+    if (!draftStoreReady) return;
     if (isDraftNonEmpty) {
       setShowDraftBanner(true);
     } else {
       setIsDraftResolved(true);
     }
-  // Only run once on mount
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [draftStoreReady, isDraftNonEmpty]);
   // ─────────────────────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -631,7 +638,7 @@ export default function CreateInvoicePage() {
 
   if (submitted && mintedInfo) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center px-4 py-10">
+      <div className="dark flex min-h-screen items-center justify-center bg-zinc-950 px-4 py-10 text-zinc-100">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -658,7 +665,7 @@ export default function CreateInvoicePage() {
           <div className="mt-8 space-y-4 rounded-xl border border-zinc-800/85 bg-zinc-900/40 p-5 text-left text-sm backdrop-blur-sm">
             {mintedInfo.tokenId ? (
               <div className="flex justify-between items-center border-b border-zinc-800/60 pb-3">
-                <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider">{t("success.tokenId")}</span>
+                <span className="text-xs text-zinc-400 font-semibold uppercase tracking-wider">{t("success.tokenId")}</span>
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-bold text-zinc-200 text-base bg-zinc-800/60 px-2 py-0.5 rounded border border-zinc-700/50">
                     {t("success.tokenIdFormatted", { id: mintedInfo.tokenId })}
@@ -675,7 +682,7 @@ export default function CreateInvoicePage() {
               </div>
             ) : (
               <div className="flex justify-between items-center border-b border-zinc-800/60 pb-3">
-                <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider">{t("success.tokenId")}</span>
+                <span className="text-xs text-zinc-400 font-semibold uppercase tracking-wider">{t("success.tokenId")}</span>
                 <span className="text-xs text-amber-400/90 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded font-medium">
                   {t("success.tokenPending")}
                 </span>
@@ -684,7 +691,7 @@ export default function CreateInvoicePage() {
 
             <div className="flex justify-between items-start pt-1">
               <div className="space-y-1 w-full">
-                <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider block">{t("success.txHash")}</span>
+                <span className="text-xs text-zinc-400 font-semibold uppercase tracking-wider block">{t("success.txHash")}</span>
                 <span className="font-mono text-xs text-zinc-400 break-all select-all pr-4 block">
                   {mintedInfo.txHash}
                 </span>
@@ -692,7 +699,7 @@ export default function CreateInvoicePage() {
             </div>
 
             <div className="border-t border-zinc-800/60 pt-3 flex justify-between items-center">
-              <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider">{t("success.ipfsCid")}</span>
+              <span className="text-xs text-zinc-400 font-semibold uppercase tracking-wider">{t("success.ipfsCid")}</span>
               <span className="font-mono text-xs text-kora-400 break-all bg-kora-500/5 border border-kora-500/10 px-2 py-0.5 rounded select-all max-w-[200px] truncate">
                 {mintedInfo.metadataCid}
               </span>
@@ -745,10 +752,11 @@ export default function CreateInvoicePage() {
   return (
     <>
       <ErrorBoundary>
+        <div className="dark min-h-screen bg-zinc-950 text-zinc-100">
         <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
           <div className="mb-8">
             <h1 className="text-2xl font-bold text-zinc-100">{t("title")}</h1>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               {t("subtitle")}
             </p>
           </div>
@@ -817,7 +825,7 @@ export default function CreateInvoicePage() {
                         ? "bg-kora-500 text-white"
                         : i === step
                           ? "border-kora-500 text-kora-400 border-2"
-                          : "border border-zinc-700 text-zinc-600"
+                          : "border border-zinc-700 text-zinc-400"
                     )}
                   >
                     {i < step ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
@@ -825,7 +833,7 @@ export default function CreateInvoicePage() {
                   <span
                     className={cn(
                       "hidden text-xs sm:block",
-                      i === step ? "text-zinc-300" : "text-zinc-600"
+                      i === step ? "text-zinc-300" : "text-zinc-400"
                     )}
                   >
                     {label}
@@ -961,7 +969,7 @@ export default function CreateInvoicePage() {
                 <div className="rounded-2xl border border-zinc-800/70 bg-zinc-950/70 p-5 shadow-inner shadow-zinc-950/20">
                   <div className="flex items-center justify-between border-b border-zinc-800/60 pb-3">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+                      <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400">
                         {t("preview.title")}
                       </p>
                       <p className="text-xs text-zinc-400">{t("preview.subtitle")}</p>
@@ -973,7 +981,7 @@ export default function CreateInvoicePage() {
 
                   <div className="grid gap-3 pt-4 sm:grid-cols-2">
                     <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/50 p-4">
-                      <p className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">{t("preview.invoice")}</p>
+                      <p className="text-[11px] uppercase tracking-[0.18em] text-zinc-400">{t("preview.invoice")}</p>
                       <p className="mt-2 text-base font-semibold text-zinc-100">
                         {watch("invoiceNumber") || t("preview.invoicePlaceholder")}
                       </p>
@@ -982,7 +990,7 @@ export default function CreateInvoicePage() {
                       </p>
                     </div>
                     <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/50 p-4">
-                      <p className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">{t("preview.debtor")}</p>
+                      <p className="text-[11px] uppercase tracking-[0.18em] text-zinc-400">{t("preview.debtor")}</p>
                       <p className="mt-2 text-base font-semibold text-zinc-100">
                         {watch("debtorName") || t("preview.debtorPlaceholder")}
                       </p>
@@ -994,19 +1002,19 @@ export default function CreateInvoicePage() {
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-3">
                     <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/50 p-4">
-                      <span className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">{t("preview.amount")}</span>
+                      <span className="text-[11px] uppercase tracking-[0.18em] text-zinc-400">{t("preview.amount")}</span>
                       <p className="mt-2 text-lg font-semibold text-zinc-100">
                         ${amountVal.toLocaleString()} {watch("currency")}
                       </p>
                     </div>
                     <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/50 p-4">
-                      <span className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">{t("preview.dueDate")}</span>
+                      <span className="text-[11px] uppercase tracking-[0.18em] text-zinc-400">{t("preview.dueDate")}</span>
                       <p className="mt-2 text-lg font-semibold text-zinc-100">
                         {watch("dueDate") || t("preview.selectDueDate")}
                       </p>
                     </div>
                     <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/50 p-4">
-                      <span className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">{t("preview.jurisdiction")}</span>
+                      <span className="text-[11px] uppercase tracking-[0.18em] text-zinc-400">{t("preview.jurisdiction")}</span>
                       <p className="mt-2 text-lg font-semibold text-zinc-100">
                         {JURISDICTION_OPTIONS.find((option) => option.value === watch("jurisdiction"))?.label || t("preview.select")}
                       </p>
@@ -1052,12 +1060,12 @@ export default function CreateInvoicePage() {
                           });
                         }}
                         className="pr-7 text-right font-medium"
-                        rightIcon={<span className="text-xs font-medium text-zinc-500">%</span>}
+                        rightIcon={<span className="text-xs font-medium text-zinc-400">%</span>}
                       />
                     </div>
                   </div>
                   <div className="flex items-center gap-4 rounded-lg border border-zinc-800/40 bg-zinc-900/40 px-3 py-2">
-                    <span className="font-mono text-xs text-zinc-500">0.5%</span>
+                    <span className="font-mono text-xs text-zinc-400">0.5%</span>
                     <input
                       id="discount-rate-range"
                       type="range"
@@ -1076,9 +1084,9 @@ export default function CreateInvoicePage() {
                         "[&::-webkit-slider-thumb]:bg-kora-500 [&::-webkit-slider-thumb]:mt-[-5px] [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:transition-all [&::-webkit-slider-thumb]:hover:scale-125"
                       )}
                     />
-                    <span className="font-mono text-xs text-zinc-500">20%</span>
+                    <span className="font-mono text-xs text-zinc-400">20%</span>
                   </div>
-                  <p className="text-xs leading-normal text-zinc-500">
+                  <p className="text-xs leading-normal text-zinc-400">
                     {t("discountRateDesc")}
                   </p>
                 </div>
@@ -1125,7 +1133,7 @@ export default function CreateInvoicePage() {
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="rounded-lg border border-zinc-800/40 bg-zinc-900/60 p-3.5 transition-colors hover:border-zinc-800">
-                      <span className="mb-1 block text-xs text-zinc-500">
+                      <span className="mb-1 block text-xs text-zinc-400">
                         {t("financingPreview.youReceive")}
                       </span>
                       <span className="text-lg font-bold text-zinc-100">
@@ -1134,14 +1142,14 @@ export default function CreateInvoicePage() {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}{" "}
-                        <span className="text-xs font-normal text-zinc-500">
+                        <span className="text-xs font-normal text-zinc-400">
                           {watch("currency")}
                         </span>
                       </span>
                     </div>
 
                     <div className="rounded-lg border border-zinc-800/40 bg-zinc-900/60 p-3.5 transition-colors hover:border-zinc-800">
-                      <span className="mb-1 block text-xs text-zinc-500">
+                      <span className="mb-1 block text-xs text-zinc-400">
                         {t("financingPreview.investorPayout")}
                       </span>
                       <span className="text-lg font-bold text-zinc-100">
@@ -1150,7 +1158,7 @@ export default function CreateInvoicePage() {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}{" "}
-                        <span className="text-xs font-normal text-zinc-500">
+                        <span className="text-xs font-normal text-zinc-400">
                           {watch("currency")}
                         </span>
                       </span>
@@ -1160,7 +1168,7 @@ export default function CreateInvoicePage() {
                   {/* Visual Split Bar */}
                   {amountVal > 0 && (
                     <div className="space-y-1.5">
-                      <div className="flex justify-between px-0.5 text-[11px] text-zinc-500">
+                      <div className="flex justify-between px-0.5 text-[11px] text-zinc-400">
                         <span>
                           {t("financingPreview.capitalSeek", { percent: ((financingAmount / amountVal) * 100).toFixed(0) })}
                         </span>
@@ -1182,7 +1190,7 @@ export default function CreateInvoicePage() {
                   <div className="grid gap-4 pt-1 sm:grid-cols-2">
                     <div className="flex flex-col justify-between rounded-lg border border-zinc-800/40 bg-zinc-900/60 p-3.5 transition-colors hover:border-zinc-800">
                       <div>
-                        <span className="mb-1 block text-xs text-zinc-500">
+                        <span className="mb-1 block text-xs text-zinc-400">
                           {t("financingPreview.netFinanceCost")}
                         </span>
                         <span className="text-base font-semibold text-emerald-400">
@@ -1191,7 +1199,7 @@ export default function CreateInvoicePage() {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2,
                           })}{" "}
-                          <span className="text-xs font-normal text-zinc-500">
+                          <span className="text-xs font-normal text-zinc-400">
                             ({discountRateVal}%)
                           </span>
                         </span>
@@ -1296,7 +1304,7 @@ export default function CreateInvoicePage() {
                             ? "border-kora-500/40 bg-kora-500/10 text-kora-400"
                             : uploadStage === "done"
                               ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-400"
-                              : "border-zinc-700 bg-zinc-900 text-zinc-500"
+                              : "border-zinc-700 bg-zinc-900 text-zinc-400"
                         )}>
                           {uploadStage === "done" && <CheckCircle2 className="h-3 w-3" />}
                           On-chain Mint
@@ -1310,7 +1318,7 @@ export default function CreateInvoicePage() {
                           transition={{ duration: 0.2 }}
                         />
                       </div>
-                      <p className="text-xs text-zinc-500 leading-normal">
+                      <p className="text-xs text-zinc-400 leading-normal">
                         {uploadStage === "ipfs"
                           ? t("upload.progress.pinDescription")
                           : t("upload.progress.chainDescription")}
@@ -1357,24 +1365,24 @@ export default function CreateInvoicePage() {
 
                   <div className="border-zinc-850 grid grid-cols-2 gap-x-4 gap-y-2.5 border-b pb-3 text-zinc-400">
                     <div>
-                      <span className="block text-xs text-zinc-500">{t("fields.invoiceNumber")}</span>
+                      <span className="block text-xs text-zinc-400">{t("fields.invoiceNumber")}</span>
                       <span className="font-medium text-zinc-200">{watch("invoiceNumber")}</span>
                     </div>
                     <div>
-                      <span className="block text-xs text-zinc-500">{t("fields.debtorName")}</span>
+                      <span className="block text-xs text-zinc-400">{t("fields.debtorName")}</span>
                       <span className="font-medium text-zinc-200">{watch("debtorName")}</span>
                     </div>
                   </div>
 
                   <div className="border-zinc-850 grid grid-cols-2 gap-x-4 gap-y-2.5 border-b pb-3 text-zinc-400">
                     <div>
-                      <span className="block text-xs text-zinc-500">{t("fields.invoiceAmount")}</span>
+                      <span className="block text-xs text-zinc-400">{t("fields.invoiceAmount")}</span>
                       <span className="font-semibold text-zinc-200">
                         ${amountVal.toLocaleString()} {watch("currency")}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-xs text-zinc-500">{t("review.financingCapital")}</span>
+                      <span className="block text-xs text-zinc-400">{t("review.financingCapital")}</span>
                       <span className="text-kora-400 font-semibold">
                         ${financingAmount.toLocaleString()} {watch("currency")}
                       </span>
@@ -1383,11 +1391,11 @@ export default function CreateInvoicePage() {
 
                   <div className="border-zinc-850 grid grid-cols-2 gap-x-4 gap-y-2.5 border-b pb-3 text-zinc-400">
                     <div>
-                      <span className="block text-xs text-zinc-500">{t("fields.discountRate")}</span>
+                      <span className="block text-xs text-zinc-400">{t("fields.discountRate")}</span>
                       <span className="font-semibold text-emerald-400">{discountRateVal}%</span>
                     </div>
                     <div>
-                      <span className="block text-xs text-zinc-500">{t("fields.minInvestment")}</span>
+                      <span className="block text-xs text-zinc-400">{t("fields.minInvestment")}</span>
                       <span className="font-medium text-zinc-200">
                         ${minInvestmentVal.toLocaleString()} {watch("currency")}
                       </span>
@@ -1396,13 +1404,13 @@ export default function CreateInvoicePage() {
 
                   <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-zinc-400">
                     <div>
-                      <span className="block text-xs text-zinc-500">{t("fields.listingExpiry")}</span>
+                      <span className="block text-xs text-zinc-400">{t("fields.listingExpiry")}</span>
                       <span className="font-medium text-zinc-200">
                         {watch("listingExpiryDate") || t("notAvailable")}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-xs text-zinc-500">{t("financingPreview.effectiveApr")}</span>
+                      <span className="block text-xs text-zinc-400">{t("financingPreview.effectiveApr")}</span>
                       <span className="text-kora-400 font-semibold">
                         {effectiveAPR > 0 ? `${effectiveAPR.toFixed(2)}%` : t("notAvailable")}
                       </span>
@@ -1504,6 +1512,7 @@ export default function CreateInvoicePage() {
         </div>
       )}
     </div>
+        </div>
       </ErrorBoundary>
 
       {/* Transaction simulation preview dialog — rendered outside the form */}

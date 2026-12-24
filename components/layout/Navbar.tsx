@@ -206,7 +206,7 @@ export function Navbar() {
     <>
     <header
       ref={navRef}
-      className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl"
+      className="sticky top-0 z-40 border-b border-border/60 bg-background/95 backdrop-blur-xl"
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         {/* Logo */}
@@ -215,7 +215,7 @@ export function Navbar() {
             K
           </div>
           <span className="text-base font-semibold text-foreground">Kora</span>
-          <span className="hidden rounded bg-kora-muted px-1.5 py-0.5 text-[10px] font-medium text-primary sm:block">
+          <span className="hidden rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground sm:block">
             {t("testnet")}
           </span>
         </Link>

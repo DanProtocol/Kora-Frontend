@@ -19,12 +19,21 @@ export const MOCK_ADDRESS =
  * Inject wallet stubs into every new page opened in this context.
  * Call once per test that needs a "connected" wallet state.
  */
+export type WalletStubKycStatus = "none" | "pending" | "verified" | "rejected";
+
+export interface WalletStubOptions {
+  usdcBalance?: string;
+  /** KYC status persisted on the wallet store. Defaults to "none". */
+  kycStatus?: WalletStubKycStatus;
+}
+
 export async function injectWalletStubs(
   context: BrowserContext,
-  options: { usdcBalance?: string } = {},
+  options: WalletStubOptions = {},
 ) {
+  const kycStatus = options.kycStatus ?? "none";
   await context.addInitScript(
-    ({ address, usdcBalance }) => {
+    ({ address, usdcBalance, kycStatus }) => {
       // Freighter stub — minimal API surface used by StellarWalletsKit
       (window as any).freighter = {
         isConnected: () => Promise.resolve(true),
@@ -58,16 +67,26 @@ export async function injectWalletStubs(
             usdc: usdcBalance,
             eurc: "0",
           },
-          isVerified: false,
-          verifiedAt: null,
+          isVerified: kycStatus === "verified",
+          verifiedAt: kycStatus === "verified" ? Date.now() : null,
+          lastActivityAt: null,
+          addressBook: [],
+          addressBookGroups: [],
+          kycStatus,
           walletPassphrase: "Test SDF Network ; September 2015",
+          kitSessionActive: false,
+          isWatchMode: false,
         },
-        version: 0,
+        version: 1,
       };
       localStorage.setItem("kora-wallet", JSON.stringify(walletState));
       localStorage.setItem("kora-wallet-store", JSON.stringify(walletState));
     },
-    { address: MOCK_ADDRESS, usdcBalance: options.usdcBalance ?? "1000.00" },
+    {
+      address: MOCK_ADDRESS,
+      usdcBalance: options.usdcBalance ?? "1000.00",
+      kycStatus,
+    },
   );
 }
 

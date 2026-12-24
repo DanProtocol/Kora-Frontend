@@ -1390,6 +1390,8 @@
     "noResults": "لا توجد نتائج لـ \"{query}\"",
     "selectOption": "اختر خيارًا...",
     "selectDate": "اختر التاريخ...",
+    "previousMonth": "الشهر السابق",
+    "nextMonth": "الشهر التالي",
     "searchOptions": "بحث في الخيارات..."
   },
   "verification": {
@@ -1646,6 +1648,9 @@
     "back": "رجوع",
     "next": "التالي",
     "finish": "إنهاء",
+    "selectPersona": "اختر الشخصية",
+    "personaInvestor": "مستثمر",
+    "personaSme": "شركة صغيرة ومتوسطة",
     "steps": {
       "findOpportunityTitle": "ابحث عن الفرصة المناسبة",
       "findOpportunityBody": "ابحث بالمدين أو رقم الفاتورة أو الجهة القضائية لتضييق نطاق السوق.",
@@ -1656,7 +1661,13 @@
       "trackPortfolioTitle": "تتبع محفظتك",
       "trackPortfolioBody": "استخدم لوحة المستثمر لمراقبة المراكز والسدادات والعوائد المكتسبة.",
       "viewAnalyticsTitle": "Explore portfolio analytics",
-      "viewAnalyticsBody": "Dive into charts, yield projections, vintage cohorts, and export your full portfolio data from the Analytics page."
+      "viewAnalyticsBody": "Dive into charts, yield projections, vintage cohorts, and export your full portfolio data from the Analytics page.",
+      "mintInvoiceTitle": "أنشئ فاتورة",
+      "mintInvoiceBody": "ابدأ فاتورة جديدة من زر إنشاء فاتورة عندما تكون جاهزًا لجمع التمويل.",
+      "smeDashboardTitle": "تابع لوحة الشركة الصغيرة والمتوسطة",
+      "smeDashboardBody": "راقب تقدم التمويل والمدفوعات ونشاط المستثمرين من لوحة الشركة الصغيرة والمتوسطة.",
+      "marketplaceVisibilityTitle": "تحقق من الظهور في السوق",
+      "marketplaceVisibilityBody": "اطّلع على كيفية ظهور فواتيرك المدرجة للمستثمرين في السوق."
     }
   },
   "invoiceCard": {
@@ -1983,6 +1994,7 @@
     "acceptTransfer": "قبول النقل",
     "listingAria": "عرض ثانوي للفاتورة {invoiceNumber}",
     "listingAriaStale": "عرض ثانوي للفاتورة {invoiceNumber} — غير متاح، تم نقل المركز",
+    "sortAria": "فرز عروض السوق الثانوية",
     "acceptDialog": {
       "title": "قبول نقل المركز",
       "description": "راجع تفاصيل المركز قبل قبول هذا النقل في السوق الثانوية.",

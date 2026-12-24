@@ -108,7 +108,6 @@ export function DataTable<T extends { id: string }>({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const prefersReducedMotion = usePrefersReducedMotion();
 
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<TableSortDirection>(null);

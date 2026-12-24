@@ -71,29 +71,29 @@ import { marketplaceInvoicesToExportRows, marketplaceExportFilename } from "@/li
 type TFunc = (key: string) => string;
 
 const getCategoryOptions = (t: TFunc) => [
-  { value: "technology", label: t("categoryOptions.technology") },
-  { value: "agriculture", label: t("categoryOptions.agriculture") },
-  { value: "healthcare", label: t("categoryOptions.healthcare") },
-  { value: "construction", label: t("categoryOptions.construction") },
-  { value: "energy", label: t("categoryOptions.energy") },
-  { value: "logistics", label: t("categoryOptions.logistics") },
-  { value: "retail", label: t("categoryOptions.retail") },
-  { value: "manufacturing", label: t("categoryOptions.manufacturing") },
-  { value: "finance", label: t("categoryOptions.finance") },
-  { value: "other", label: t("categoryOptions.other") },
+  { value: "technology", label: t("categoryLabels.technology") },
+  { value: "agriculture", label: t("categoryLabels.agriculture") },
+  { value: "healthcare", label: t("categoryLabels.healthcare") },
+  { value: "construction", label: t("categoryLabels.construction") },
+  { value: "energy", label: t("categoryLabels.energy") },
+  { value: "logistics", label: t("categoryLabels.logistics") },
+  { value: "retail", label: t("categoryLabels.retail") },
+  { value: "manufacturing", label: t("categoryLabels.manufacturing") },
+  { value: "finance", label: t("categoryLabels.finance") },
+  { value: "other", label: t("categoryLabels.other") },
 ];
 
 const getJurisdictionOptions = (t: TFunc) => [
-  { value: "KE", label: t("jurisdictionOptions.KE") },
-  { value: "NG", label: t("jurisdictionOptions.NG") },
-  { value: "GH", label: t("jurisdictionOptions.GH") },
-  { value: "ZA", label: t("jurisdictionOptions.ZA") },
-  { value: "US", label: t("jurisdictionOptions.US") },
-  { value: "EU", label: t("jurisdictionOptions.EU") },
-  { value: "UK", label: t("jurisdictionOptions.UK") },
-  { value: "OTHER", label: t("jurisdictionOptions.OTHER") },
-  { value: "IN", label: t("jurisdictionOptions.IN") },
-  { value: "BR", label: t("jurisdictionOptions.BR") },
+  { value: "KE", label: t("jurisdictionLabels.KE") },
+  { value: "NG", label: t("jurisdictionLabels.NG") },
+  { value: "GH", label: t("jurisdictionLabels.GH") },
+  { value: "ZA", label: t("jurisdictionLabels.ZA") },
+  { value: "US", label: t("jurisdictionLabels.US") },
+  { value: "EU", label: t("jurisdictionLabels.EU") },
+  { value: "UK", label: t("jurisdictionLabels.UK") },
+  { value: "OTHER", label: t("jurisdictionLabels.OTHER") },
+  { value: "IN", label: t("jurisdictionLabels.IN") },
+  { value: "BR", label: t("jurisdictionLabels.BR") },
 ];
 
 // Risk-tier codes (AAA, AA, A, BBB, BB, B, CCC) are rating-agency codes, not
