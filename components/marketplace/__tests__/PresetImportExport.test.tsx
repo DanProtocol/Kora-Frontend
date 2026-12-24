@@ -3,23 +3,34 @@ import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import PresetImportExport from "@/components/marketplace/PresetImportExport";
-import messages from "@/messages/en.json";
+import { downloadBlob } from "@/lib/export";
+import enMessages from "@/messages/en.json";
+import esMessages from "@/messages/es.json";
+import arMessages from "@/messages/ar.json";
+import ptBRMessages from "@/messages/pt-BR.json";
 import {
   buildPresetArtifact,
   DEFAULT_FILTERS,
   MAX_PRESET_IMPORT_BYTES,
+  MAX_SAVED_PRESETS,
   useInvoiceStore,
 } from "@/store/invoiceStore";
 
-const artifact = buildPresetArtifact([
-  {
-    id: "p1",
-    name: "High yield",
-    filters: DEFAULT_FILTERS,
-    sort: { sortBy: "apr", sortDir: "desc" },
-    createdAt: "2026-01-01T00:00:00.000Z",
-  },
-]);
+vi.mock("@/lib/export", () => ({
+  downloadBlob: vi.fn(),
+}));
+
+const messages = enMessages;
+
+const preset = {
+  id: "p1",
+  name: "High yield",
+  filters: DEFAULT_FILTERS,
+  sort: { sortBy: "apr" as const, sortDir: "desc" as const },
+  createdAt: "2026-01-01T00:00:00.000Z",
+};
+
+const artifact = buildPresetArtifact([preset]);
 
 /** A file whose reported size and read are both under the test's control. */
 function fakeFile(size: number, text: () => Promise<string>) {
@@ -44,22 +55,54 @@ function openPanel() {
 const alertText = async () => (await screen.findByRole("alert")).textContent;
 const saved = () => useInvoiceStore.getState().savedPresets;
 
+function renderWithLocale(locale: string, localeMessages: typeof messages) {
+  return render(
+    <NextIntlClientProvider locale={locale} messages={localeMessages}>
+      <PresetImportExport />
+    </NextIntlClientProvider>,
+  );
+}
+
+function pasteAndApply(value: string) {
+  if (screen.getByTestId("preset-import-toggle").getAttribute("aria-expanded") !== "true") {
+    openPanel();
+  }
+  fireEvent.change(screen.getByTestId("preset-import-paste"), { target: { value } });
+  fireEvent.click(screen.getByTestId("preset-import-apply"));
+}
+
 describe("PresetImportExport import", () => {
   beforeEach(() => {
     useInvoiceStore.setState({ savedPresets: [] });
-    render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <PresetImportExport />
-      </NextIntlClientProvider>,
-    );
+    renderWithLocale("en", messages);
   });
 
   it("imports a valid file", async () => {
     const { file, read } = fakeFile(artifact.length, async () => artifact);
     choose(file);
-    expect((await screen.findByRole("status")).textContent).toBe("Imported 1 preset(s).");
+    expect((await screen.findByRole("status")).textContent).toBe("Imported 1 preset.");
     expect(read).toHaveBeenCalledTimes(1);
     expect(saved().map((p) => p.name)).toEqual(["High yield"]);
+  });
+
+  it("uses pluralized copy when importing multiple presets", async () => {
+    const twoPresets = buildPresetArtifact([
+      preset,
+      { ...preset, id: "p2", name: "Low risk" },
+    ]);
+    choose(fakeFile(twoPresets.length, async () => twoPresets).file);
+    expect((await screen.findByRole("status")).textContent).toBe("Imported 2 presets.");
+    expect(saved()).toHaveLength(2);
+  });
+
+  it("reports imported and skipped counts for duplicates", async () => {
+    pasteAndApply(artifact);
+    expect((await screen.findByRole("status")).textContent).toBe("Imported 1 preset.");
+
+    pasteAndApply(artifact);
+    expect(screen.getByRole("status").textContent).toBe(
+      "Imported 0 presets, skipped 1 duplicate.",
+    );
   });
 
   it("rejects an oversize file without reading it", async () => {
@@ -86,7 +129,7 @@ describe("PresetImportExport import", () => {
   it("rejects an empty file", async () => {
     const { file, read } = fakeFile(0, async () => "");
     choose(file);
-    expect(await alertText()).toBe(messages.marketplace.presetImport.empty);
+    expect(await alertText()).toBe(messages.marketplace.presets.errors.empty);
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -101,7 +144,7 @@ describe("PresetImportExport import", () => {
         throw new DOMException("gone", "NotReadableError");
       }).file,
     );
-    expect(await alertText()).toBe(messages.marketplace.presetImport.unreadable);
+    expect(await alertText()).toBe(messages.marketplace.presets.errors.unreadable);
   });
 
   it("applies the same cap to pasted text", async () => {
@@ -112,6 +155,105 @@ describe("PresetImportExport import", () => {
     fireEvent.click(screen.getByTestId("preset-import-apply"));
     expect(await alertText()).toContain("larger than 64 KiB");
   });
+
+  it("maps unsupported preset versions to a localized error with params", async () => {
+    pasteAndApply(JSON.stringify({ version: 99, presets: [] }));
+    expect(await alertText()).toBe(
+      "Unsupported preset version 99 — expected version 1.",
+    );
+  });
+
+  it("maps a non-list payload to a localized error", async () => {
+    pasteAndApply(JSON.stringify({ version: 1, presets: "nope" }));
+    expect(await alertText()).toBe("Preset file must contain a list of presets.");
+  });
+
+  it("maps an empty preset list to a localized error", async () => {
+    pasteAndApply(JSON.stringify({ version: 1, presets: [] }));
+    expect(await alertText()).toBe("No presets found in this file.");
+  });
+
+  it("maps too many presets to a localized error with counts", async () => {
+    const tooMany = Array.from({ length: MAX_SAVED_PRESETS + 1 }, (_, i) => ({
+      ...preset,
+      id: `p${i}`,
+      name: `Preset ${i}`,
+    }));
+    pasteAndApply(JSON.stringify({ version: 1, presets: tooMany }));
+    expect(await alertText()).toBe(
+      `Too many presets (${MAX_SAVED_PRESETS + 1}) — maximum is ${MAX_SAVED_PRESETS}.`,
+    );
+  });
+
+  it("maps an invalid preset to a localized error with its index", async () => {
+    pasteAndApply(JSON.stringify({ version: 1, presets: [{ id: "broken" }] }));
+    expect(await alertText()).toBe(
+      "Preset #1 is invalid (needs id, name, filters, sort) — import aborted, nothing changed.",
+    );
+  });
+});
+
+describe("PresetImportExport export", () => {
+  beforeEach(() => {
+    useInvoiceStore.setState({ savedPresets: [preset] });
+    vi.mocked(downloadBlob).mockClear();
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    renderWithLocale("en", messages);
+  });
+
+  it("downloads presets and announces localized plural status", () => {
+    fireEvent.click(screen.getByTestId("preset-export-file"));
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe("Exported 1 preset to file.");
+  });
+
+  it("copies presets to the clipboard", async () => {
+    fireEvent.click(screen.getByTestId("preset-export-copy"));
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Copied 1 preset to clipboard.",
+    );
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(artifact);
+  });
+
+  it("reports when the clipboard is unavailable", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
+    fireEvent.click(screen.getByTestId("preset-export-copy"));
+    expect(await alertText()).toBe(
+      "Clipboard unavailable — use file download instead.",
+    );
+  });
+});
+
+describe("PresetImportExport localization", () => {
+  beforeEach(() => {
+    useInvoiceStore.setState({ savedPresets: [] });
+  });
+
+  it.each([
+    ["es", esMessages, "Se importó 1 preajuste.", "Pegar JSON de preajustes"],
+    ["ar", arMessages, "تم استيراد 1 إعداد مسبق.", "لصق JSON للإعدادات المسبقة"],
+    ["pt-BR", ptBRMessages, "Importada 1 predefinição.", "Colar JSON de predefinições"],
+  ])("renders %s copy for labels and status messages", async (locale, localeMessages, status, label) => {
+    renderWithLocale(locale, localeMessages as typeof messages);
+    openPanel();
+    expect(screen.getByLabelText(label)).toBeInTheDocument();
+    pasteAndApply(artifact);
+    expect((await screen.findByRole("status")).textContent).toBe(status);
+  });
+
+  it("translates error reasons for a non-English locale", async () => {
+    renderWithLocale("es", esMessages as typeof messages);
+    pasteAndApply("not-json");
+    expect(await alertText()).toBe(
+      "JSON no válido — vuelve a exportar los preajustes e inténtalo de nuevo.",
+    );
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -121,11 +263,7 @@ describe("PresetImportExport import", () => {
 describe("PresetImportExport accessibility", () => {
   beforeEach(() => {
     useInvoiceStore.setState({ savedPresets: [] });
-    render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <PresetImportExport />
-      </NextIntlClientProvider>,
-    );
+    renderWithLocale("en", messages);
   });
 
   describe("toggle button ARIA", () => {
@@ -158,7 +296,7 @@ describe("PresetImportExport accessibility", () => {
     it("renders an sr-only label associated with the paste textarea", () => {
       openPanel();
       // getByLabelText resolves the <label htmlFor> association
-      const textarea = screen.getByLabelText(messages.marketplace.presetImport.pasteLabel);
+      const textarea = screen.getByLabelText(messages.marketplace.presets.pasteLabel);
       expect(textarea).toBeInTheDocument();
       expect(textarea).toHaveAttribute("data-testid", "preset-import-paste");
     });

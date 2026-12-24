@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useInvoiceStore } from "@/store";
 import { useSettingsStore } from "@/store/settingsStore";
 import { getWatchlistCapacity } from "@/hooks/useWatchlistAlerts";
-import { formatCurrency, formatApr } from "@/lib/utils";
+import { useFormatters } from "@/hooks/useFormatters";
 import { DebtorDisplay } from "@/components/invoice/DebtorDisplay";
 
 interface WatchlistDrawerProps {
@@ -24,6 +24,7 @@ const PREFERENCE_KEYS: Array<{ key: WatchlistAlertKey; i18nKey: "fundingProgress
 
 export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
   const t = useTranslations("marketplace.watchlist");
+  const { formatCurrency, formatApr } = useFormatters();
   const invoices = useInvoiceStore((state) => state.invoices);
   const watchedIds = useInvoiceStore((state) => state.watchedInvoiceIds);
   const preferences = useSettingsStore((state) => state.notifications);

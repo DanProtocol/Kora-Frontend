@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { getKycStatus, setKycStatus } from "@/lib/kycSessions";
 import {
+  MAX_SYNAPS_WEBHOOK_BODY_BYTES,
   SYNAPS_SIGNATURE_HEADER,
   isStellarAddress,
   parseSynapsWebhook,
@@ -26,29 +27,95 @@ import {
  * non-identifying facts (event name, mapped status, signature outcome) are
  * recorded.
  *
+ * Body size: payloads over MAX_SYNAPS_WEBHOOK_BODY_BYTES are rejected with
+ * 413 `payload_too_large` before the HMAC is computed, using the declared
+ * content-length when present and a streaming byte cap otherwise.
+ *
  * Reference: https://docs.synaps.io/webhooks
  */
 
 const ROUTE = "/api/webhooks/kyc";
 
+class PayloadTooLargeError extends Error {
+  constructor() {
+    super("Payload too large");
+    this.name = "PayloadTooLargeError";
+  }
+}
+
+async function readBodyWithLimit(
+  request: NextRequest,
+  maxBytes: number
+): Promise<Uint8Array> {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null) {
+    const length = Number(declaredLength);
+    if (Number.isFinite(length) && length > maxBytes) {
+      throw new PayloadTooLargeError();
+    }
+  }
+
+  if (!request.body) return new Uint8Array();
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    totalBytes += value.byteLength;
+    if (totalBytes > maxBytes) {
+      try {
+        await reader.cancel();
+      } catch {
+        // The request is rejected regardless of whether cancellation succeeds.
+      }
+      throw new PayloadTooLargeError();
+    }
+    chunks.push(value);
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
 
-  // Read the body as text first: the HMAC is over the exact bytes Synaps sent,
-  // so re-serialising a parsed object would change the signature.
-  let rawBody: string;
+  // Read exact bytes (bounded): the HMAC is over the bytes Synaps sent, so
+  // re-serialising a parsed object would change the signature.
+  let rawBytes: Uint8Array;
   try {
-    rawBody = await request.text();
-  } catch {
+    rawBytes = await readBodyWithLimit(request, MAX_SYNAPS_WEBHOOK_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "payload_too_large",
+          message: `Webhook payload exceeds ${MAX_SYNAPS_WEBHOOK_BODY_BYTES} bytes`,
+          requestId,
+        },
+        { status: 413 }
+      );
+    }
     return NextResponse.json(
       { success: false, message: "Unable to read request body", requestId },
       { status: 400 }
     );
   }
 
+  const rawBody = new TextDecoder().decode(rawBytes);
   const signature = request.headers.get(SYNAPS_SIGNATURE_HEADER);
   const signatureResult = verifySynapsSignature(
-    rawBody,
+    rawBytes,
     signature,
     process.env.SYNAPS_WEBHOOK_SECRET
   );
