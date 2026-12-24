@@ -12,7 +12,6 @@ import { env } from "@/lib/env";
 import { mapSimulationError } from "@/lib/stellar/simulationErrors";
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { useUIStore } from "@/store/uiStore";
-import { useTransactionStore } from "@/store/transactionStore";
 import { classifySigningError } from "@/lib/walletSigningError";
 import { useTransactionStore, type TxType } from "@/store/transactionStore";
 import type { TxState as UITxState } from "@/types";

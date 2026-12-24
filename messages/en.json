@@ -1408,6 +1408,8 @@
     "noResults": "No results for \"{query}\"",
     "selectOption": "Select option...",
     "selectDate": "Select date...",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
     "searchOptions": "Search options..."
   },
   "verification": {
@@ -1664,6 +1666,9 @@
     "back": "Back",
     "next": "Next",
     "finish": "Finish",
+    "selectPersona": "Select persona",
+    "personaInvestor": "Investor",
+    "personaSme": "SME",
     "steps": {
       "findOpportunityTitle": "Find the right opportunity",
       "findOpportunityBody": "Search by debtor, invoice number, or jurisdiction to narrow the marketplace.",
@@ -1674,7 +1679,13 @@
       "trackPortfolioTitle": "Track your portfolio",
       "trackPortfolioBody": "Use the investor dashboard to monitor positions, repayments, and earned yield.",
       "viewAnalyticsTitle": "Explore portfolio analytics",
-      "viewAnalyticsBody": "Dive into charts, yield projections, vintage cohorts, and export your full portfolio data from the Analytics page."
+      "viewAnalyticsBody": "Dive into charts, yield projections, vintage cohorts, and export your full portfolio data from the Analytics page.",
+      "mintInvoiceTitle": "Create an invoice",
+      "mintInvoiceBody": "Start a new invoice from the Create Invoice button when you are ready to raise financing.",
+      "smeDashboardTitle": "Track your SME dashboard",
+      "smeDashboardBody": "Monitor funding progress, repayments, and investor activity from the SME dashboard.",
+      "marketplaceVisibilityTitle": "See marketplace visibility",
+      "marketplaceVisibilityBody": "Check how your listed invoices appear to investors on the marketplace."
     }
   },
   "invoiceCard": {
@@ -1983,6 +1994,7 @@
     "acceptTransfer": "Accept Transfer",
     "listingAria": "Secondary listing for {invoiceNumber}",
     "listingAriaStale": "Secondary listing for {invoiceNumber} — stale, position transferred",
+    "sortAria": "Sort secondary market listings",
     "acceptDialog": {
       "title": "Accept Position Transfer",
       "description": "Review the position details before accepting this transfer on the secondary market.",

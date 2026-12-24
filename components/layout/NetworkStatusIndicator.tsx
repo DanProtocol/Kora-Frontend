@@ -41,11 +41,24 @@ export function NetworkStatusIndicator() {
   const [queueCount, setQueueCount] = useState(0);
 
   useEffect(() => {
-    setLatestMarketplaceUpdatedAt(getLatestMarketplaceDataUpdatedAt(queryClient));
+    let active = true;
+    const sync = () => {
+      if (active) {
+        setLatestMarketplaceUpdatedAt(getLatestMarketplaceDataUpdatedAt(queryClient));
+      }
+    };
+    sync();
 
-    return queryClient.getQueryCache().subscribe(() => {
-      setLatestMarketplaceUpdatedAt(getLatestMarketplaceDataUpdatedAt(queryClient));
+    const unsubscribe = queryClient.getQueryCache().subscribe(() => {
+      // Query cache notifications can fire while another component is
+      // rendering; defer so we never update state during a render phase.
+      queueMicrotask(sync);
     });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [queryClient]);
 
   // Poll the IndexedDB queue count on mount and whenever online status changes

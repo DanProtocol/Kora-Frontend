@@ -282,7 +282,7 @@ function SecondaryMarketplaceContent() {
   // Feature flag off: show maintenance empty state
   if (!secondaryEnabled) {
     return (
-      <div className="min-h-screen bg-zinc-950 py-8 text-zinc-100">
+      <div className="dark min-h-screen bg-zinc-950 py-8 text-zinc-100">
         <Container>
           <MutationKillSwitchBanner flag="secondary-market" />
           <EmptyState
@@ -297,7 +297,7 @@ function SecondaryMarketplaceContent() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 py-8 text-zinc-100">
+    <div className="dark min-h-screen bg-zinc-950 py-8 text-zinc-100">
       <Container>
         {/* Header */}
         <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -412,7 +412,7 @@ function SecondaryMarketplaceContent() {
                     options={[...SECONDARY_SORT_OPTIONS]}
                     loading={myPositionsQuery.isLoading}
                     className="w-52 border-zinc-800 bg-zinc-950/80 text-xs"
-                    aria-label="Sort secondary market listings"
+                    aria-label={t("sortAria")}
                   />
                 </div>
 

@@ -100,9 +100,37 @@ const FLAG_ENV_MAP: Record<FeatureFlag, string> = {
 export const FEATURE_FLAG_ENV_MAP: Readonly<Record<FeatureFlag, string>> =
   FLAG_ENV_MAP;
 
+function readRawEnvFlag(flag: FeatureFlag): string | undefined {
+  // Next.js only inlines NEXT_PUBLIC_* vars referenced statically; a dynamic
+  // `process.env[FLAG_ENV_MAP[flag]]` lookup is undefined in the browser.
+  switch (flag) {
+    case "mock-data":
+      return process.env.NEXT_PUBLIC_ENABLE_MOCK_DATA;
+    case "devtools":
+      return process.env.NEXT_PUBLIC_ENABLE_DEVTOOLS;
+    case "comparison":
+      return process.env.NEXT_PUBLIC_ENABLE_COMPARISON;
+    case "onboarding-tour":
+      return process.env.NEXT_PUBLIC_ENABLE_ONBOARDING_TOUR;
+    case "batch-actions":
+      return process.env.NEXT_PUBLIC_ENABLE_BATCH_ACTIONS;
+    case "kyb-mint-gate":
+      return process.env.NEXT_PUBLIC_ENABLE_KYB_MINT_GATE;
+    case "secondary-market":
+      return process.env.NEXT_PUBLIC_ENABLE_SECONDARY_MARKET;
+    case "category-taxonomy-preview":
+      return process.env.NEXT_PUBLIC_ENABLE_CATEGORY_TAXONOMY_PREVIEW;
+    case "test-components":
+      return process.env.NEXT_PUBLIC_ENABLE_TEST_COMPONENTS;
+    case "hw-wallet-signing":
+      return process.env.NEXT_PUBLIC_ENABLE_HW_WALLET_SIGNING;
+    case "pwa-install-analytics":
+      return process.env.NEXT_PUBLIC_ENABLE_PWA_INSTALL_ANALYTICS;
+  }
+}
+
 function readEnvFlag(flag: FeatureFlag): boolean {
-  const envVar = FLAG_ENV_MAP[flag];
-  const val = process.env[envVar];
+  const val = readRawEnvFlag(flag);
   if (flag === "onboarding-tour") {
     return val !== "false";
   }

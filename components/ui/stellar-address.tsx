@@ -36,7 +36,7 @@ export function StellarAddress({
       <Tooltip.Root>
         <div className={cn("inline-flex items-center gap-1.5", sizeClasses[size], className)}>
           <Tooltip.Trigger asChild>
-            <span className="font-mono text-zinc-300 cursor-help hover:text-zinc-100 transition-colors">
+            <span className="font-mono text-current cursor-help hover:opacity-80 transition-opacity">
               {truncated}
             </span>
           </Tooltip.Trigger>

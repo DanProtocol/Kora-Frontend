@@ -153,13 +153,12 @@ export function Providers({
    * While false we render `AppLoadingShell` instead of the blank app shell so
    * users never see an empty white screen on slow devices or after install.
    *
-   * SSR: typeof window === "undefined" means we're server-rendering — skip
-   * persistence entirely and set ready = true immediately so the server renders
-   * the full tree without flashing the skeleton on the first paint.
+   * SSR and the first client render both start unready so the loading shell
+   * hydrates without a server/client mismatch. The tree stays mounted (hidden)
+   * behind it so providers can initialise without double-fetching, then is
+   * revealed once restore settles.
    */
-  const [isPersistenceReady, setIsPersistenceReady] = useState(
-    () => typeof window === "undefined"
-  );
+  const [isPersistenceReady, setIsPersistenceReady] = useState(false);
 
   // The tree renders immediately rather than waiting for the restore: gating it
   // on a client-only flag rendered `null` during hydration against server HTML

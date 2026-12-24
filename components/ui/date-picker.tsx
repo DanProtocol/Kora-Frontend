@@ -193,7 +193,7 @@ const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(
     return (
       <div className="flex flex-col gap-1.5 w-full">
         {label && (
-          <label htmlFor={inputId} className="text-sm font-medium text-foreground">
+          <label id={`${inputId}-label`} htmlFor={inputId} className="text-sm font-medium text-foreground">
             {label}
           </label>
         )}
@@ -220,6 +220,7 @@ const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(
             <button
               type="button"
               disabled={disabled}
+              aria-labelledby={label ? `${inputId}-label` : undefined}
               aria-describedby={ariaDescribedBy || undefined}
               className={cn(
                 "h-10 w-full rounded-lg border bg-card px-3 text-sm text-foreground flex items-center justify-between transition-colors",
@@ -234,7 +235,7 @@ const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(
               <span className="truncate">
                 {selectedDate && isValid(selectedDate) ? format(selectedDate, "PPP") : effectivePlaceholder}
               </span>
-              <CalendarIcon className="h-4 w-4 text-muted-foreground shrink-0" />
+              <CalendarIcon className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
             </button>
           </Popover.Trigger>
 
@@ -253,16 +254,18 @@ const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(
                   <button
                     type="button"
                     onClick={prevMonth}
+                    aria-label={t?.("previousMonth") ?? "Previous month"}
                     className="p-1 rounded-lg border border-zinc-850 bg-zinc-900/40 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 transition-colors"
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={nextMonth}
+                    aria-label={t?.("nextMonth") ?? "Next month"}
                     className="p-1 rounded-lg border border-zinc-850 bg-zinc-900/40 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 transition-colors"
                   >
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
