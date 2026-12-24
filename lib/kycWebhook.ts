@@ -18,6 +18,14 @@ export type KycStatus = "none" | "pending" | "verified" | "rejected";
 export const SYNAPS_SIGNATURE_HEADER = "x-synaps-signature";
 
 /**
+ * Maximum accepted webhook body size. Real Synaps callbacks are a few hundred
+ * bytes; this cap leaves generous headroom while bounding unauthenticated
+ * memory use. The route rejects larger bodies with HTTP 413 before computing
+ * an HMAC or reading the stream to completion.
+ */
+export const MAX_SYNAPS_WEBHOOK_BODY_BYTES = 64 * 1024;
+
+/**
  * Synaps session states we act on. Unknown states are still accepted — Synaps
  * adds them over time, and a new state must never make the endpoint start
  * rejecting legitimate callbacks — but they map to nothing: the route answers
@@ -140,14 +148,16 @@ export function parseSynapsWebhook(body: unknown): ParseResult {
 export type SignatureResult = "valid" | "invalid" | "missing" | "unverified";
 
 export function verifySynapsSignature(
-  rawBody: string,
+  rawBody: string | Uint8Array,
   signature: string | null,
   secret: string | undefined
 ): SignatureResult {
   if (!signature) return "missing";
   if (!secret) return "unverified";
 
-  const expected = createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
+  const payload =
+    typeof rawBody === "string" ? Buffer.from(rawBody, "utf8") : rawBody;
+  const expected = createHmac("sha256", secret).update(payload).digest("hex");
   // Synaps sends lowercase hex; normalise before comparing so casing alone is
   // not treated as a forged signature.
   const provided = signature.trim().toLowerCase().replace(/^sha256=/, "");

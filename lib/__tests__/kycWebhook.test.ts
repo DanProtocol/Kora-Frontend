@@ -191,6 +191,18 @@ describe("verifySynapsSignature", () => {
     expect(verifySynapsSignature(body, good, SECRET)).toBe("valid");
   });
 
+  it("verifies a Uint8Array over its exact bytes", () => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify(valid({ session_id: "sess_é" }))
+    );
+    const signature = createHmac("sha256", SECRET).update(bytes).digest("hex");
+
+    expect(verifySynapsSignature(bytes, signature, SECRET)).toBe("valid");
+    expect(verifySynapsSignature(new Uint8Array([...bytes, 0x20]), signature, SECRET)).toBe(
+      "invalid"
+    );
+  });
+
   it("accepts uppercase hex and the sha256= prefix", () => {
     expect(verifySynapsSignature(body, good.toUpperCase(), SECRET)).toBe("valid");
     expect(verifySynapsSignature(body, `sha256=${good}`, SECRET)).toBe("valid");

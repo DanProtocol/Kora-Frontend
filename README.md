@@ -381,6 +381,8 @@ FEEDBACK_RATE_LIMIT_WINDOW_MS=600000
 
 > **Feedback API rate limits:** `FEEDBACK_RATE_LIMIT_MAX` sets the allowed submissions per client and `FEEDBACK_RATE_LIMIT_WINDOW_MS` sets the window in milliseconds. Both must be positive integers; missing values use the defaults above, and invalid values are logged once at startup and fall back to the defaults.
 
+> **Synaps KYC webhook:** `POST /api/webhooks/kyc` verifies `x-synaps-signature` as an HMAC-SHA256 over the exact raw request bytes when `SYNAPS_WEBHOOK_SECRET` is set. Request bodies larger than 64 KiB (`MAX_SYNAPS_WEBHOOK_BODY_BYTES`) are rejected with HTTP 413 and `{ "success": false, "code": "payload_too_large" }` before signature verification, using the declared `content-length` when present and a streaming byte cap otherwise.
+
 > **Maturity reminder quiet hours:** When `NEXT_PUBLIC_ENABLE_MATURITY_REMINDER_QUIET_HOURS` is unset or `true`, maturity reminder notifications are suppressed during the user's configured quiet hours (stored in `store/settingsStore.ts` and consumed by `hooks/useMaturityReminder.ts`). Reminders that fall inside the window are deferred to the first moment after quiet hours end rather than dropped. Set the flag to `false` to disable quiet-hours handling entirely (e.g. for debugging reminder delivery). The flag defaults to enabled so missing configuration never causes night-time notification spam.
 
 > **PWA install analytics:** When `NEXT_PUBLIC_ENABLE_PWA_INSTALL_ANALYTICS=true`, install prompt outcomes are reported (see [PWA install prompt analytics](#pwa-install-prompt-analytics)). The flag defaults to `false`; when unset or `false` no events are emitted.
@@ -760,3 +762,7 @@ Hardware wallet signing (WebUSB / WebHID based devices) requires a Chromium-base
 When an unsupported browser is detected on a hardware wallet path, the app shows localized guidance (en, es, pt-BR) explaining the limitation and pointing users to a supported browser instead of failing silently.
 
 No new environment flags are required for this behavior; detection is automatic based on browser capability checks.
+
+### Print / PDF layout (`PrintLayout`)
+
+`components/ui/print-layout.tsx` injects the `kora-print-styles-v2` stylesheet once and keeps it mounted until the last `PrintLayout` instance unmounts. `PrintLayout` supports optional `title`, `subtitle`, and `footer` props (rendered as `print-header`/`print-footer` only in print), plus the print hooks `data-print-hide`, `data-print-only`, `data-print-redact`, `data-print-standalone`, `.page-break-before`, `.page-break-after`, and `.break-inside-avoid`. Long tables repeat their `thead`/`tfoot` groups across pages while individual rows stay intact.

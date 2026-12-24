@@ -8,7 +8,8 @@
  *  - Dark-mode colours reset to print-safe black-on-white
  *  - SVG invoice preview rendered correctly (no display:none, explicit dims)
  *  - Key terms and amounts in B&W readable monospace
- *  - Page-break rules so tables and progress bars stay together
+ *  - Page-break rules so rows and progress bars stay together while long
+ *    tables repeat their header/footer groups across pages
  *  - Chromium print preview validated layout
  *
  * ## How to print from the UI
@@ -104,6 +105,14 @@ const PRINT_STYLES = `
     border-bottom: 1pt solid #cccccc;
   }
 
+  /* ── Print footer ───────────────────────────────────────────── */
+  .print-footer {
+    display: block !important;
+    margin-top: 16pt;
+    padding-top: 8pt;
+    border-top: 1pt solid #cccccc;
+  }
+
   /* ── Cards → plain bordered boxes ──────────────────────────── */
   .card,
   [class*="Card"],
@@ -121,8 +130,16 @@ const PRINT_STYLES = `
   table {
     width: 100% !important;
     border-collapse: collapse !important;
-    break-inside: avoid;
-    page-break-inside: avoid;
+  }
+
+  /* Long tables may span pages, but their header and footer rows repeat on
+     every page while individual rows stay intact. */
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
   }
 
   table th,
@@ -228,17 +245,27 @@ const PRINT_STYLES = `
 }
 `;
 
+let activePrintStyleConsumers = 0;
+
 function usePrintStyles() {
   React.useEffect(() => {
     const id = "kora-print-styles-v2";
-    if (document.getElementById(id)) return;
-    const el = document.createElement("style");
-    el.id = id;
-    el.textContent = PRINT_STYLES;
-    document.head.appendChild(el);
+    activePrintStyleConsumers += 1;
+
+    let el = document.getElementById(id) as HTMLStyleElement | null;
+    if (!el) {
+      el = document.createElement("style");
+      el.id = id;
+      el.textContent = PRINT_STYLES;
+      document.head.appendChild(el);
+    }
     // Remove old v1 styles if present
     document.getElementById("kora-print-styles")?.remove();
-    return () => el.remove();
+
+    return () => {
+      activePrintStyleConsumers = Math.max(0, activePrintStyleConsumers - 1);
+      if (activePrintStyleConsumers === 0) el?.remove();
+    };
   }, []);
 }
 
@@ -248,6 +275,7 @@ interface PrintLayoutProps {
   children: React.ReactNode;
   title?: string;
   subtitle?: string;
+  footer?: React.ReactNode;
   className?: string;
 }
 
@@ -255,11 +283,17 @@ interface PrintLayoutProps {
  * PrintLayout — wraps invoice detail content in a print-friendly container.
  *
  * Renders an invisible-on-screen header (`print-header`) containing the
- * invoice number and debtor name, which becomes visible in print/PDF output.
- * The `data-print-hide` attribute on sibling elements (fund panel, nav) tells
- * the print CSS to hide them.
+ * invoice number and debtor name, and an optional footer (`print-footer`),
+ * which become visible in print/PDF output. The `data-print-hide` attribute on
+ * sibling elements (fund panel, nav) tells the print CSS to hide them.
  */
-export function PrintLayout({ children, title, subtitle, className }: PrintLayoutProps) {
+export function PrintLayout({
+  children,
+  title,
+  subtitle,
+  footer,
+  className,
+}: PrintLayoutProps) {
   usePrintStyles();
   return (
     <div className={cn("print-layout", className)}>
@@ -278,6 +312,11 @@ export function PrintLayout({ children, title, subtitle, className }: PrintLayou
         </div>
       )}
       {children}
+      {footer && (
+        <div className="print-footer hidden print:block mt-6 border-t border-gray-200 pt-4 text-xs text-gray-500">
+          {footer}
+        </div>
+      )}
     </div>
   );
 }
