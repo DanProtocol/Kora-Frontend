@@ -54,11 +54,16 @@ when the component that needs them renders.
 contract:
 
 - **Toggle button** — carries `aria-expanded` (false/true) and `aria-controls="preset-import-panel"` so screen readers announce the panel open/closed state.
-- **Paste textarea** — a `<label>` with `htmlFor` and the `sr-only` class provides an accessible name independent of the placeholder. The label text is `marketplace.presetImport.pasteLabel` in all four locales (en/es/pt-BR/ar).
+- **Paste textarea** — a `<label>` with `htmlFor` and the `sr-only` class provides an accessible name independent of the placeholder. The label text is `marketplace.presets.pasteLabel` in all four locales (en/es/pt-BR/ar).
+- **Localized feedback** — export/import labels, ICU-pluralized status messages, and validation errors (mapped from structured store reasons such as `unsupported_version`, `too_many`, or `invalid_preset`) resolve through the `marketplace.presets` namespace with locale-aware parameters.
 - **Focus management** — focus moves to the textarea when the panel opens; Escape closes the panel and returns focus to the toggle button.
 - **Status messages** — successes use `role="status"` (polite); errors use `role="alert"` (assertive).
 
 The panel is conditionally rendered (removed from the DOM when closed), so `aria-controls` references a live element only while the panel is open — matching the pattern used in `Navbar.tsx`.
+
+## ErrorBoundary localization (issue #1391)
+
+`components/ui/error-boundary.tsx` renders its default fallback through the client `ErrorFallback` component using the existing `error` namespace keys (`title`, `description`, `tryAgain`) and `common.retry` for the compact action. Component-level crashes therefore follow the same localized copy as `app/error.tsx` across all four locales while preserving error classification icons, `onError` reporting, reset behavior, and custom `fallback` render props (which bypass the localized default and need no translations).
 
 ## Accessibility audits: settings, invoice wizard, secondary market (issue #1393)
 

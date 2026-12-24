@@ -3,7 +3,8 @@
  *
  * Covers the three delivery outcomes Synaps actually produces (approved,
  * rejected, pending), the malformed cases that must 400 rather than be
- * half-applied, signature handling, and the guarantee that nothing from the
+ * half-applied, signature handling, the body-size cap that rejects oversized
+ * payloads before authentication, and the guarantee that nothing from the
  * webhook body reaches the logs.
  */
 
@@ -13,7 +14,10 @@ import { createHmac } from "node:crypto";
 
 import { GET, POST } from "../route";
 import { clearKycStatuses, getKycStatus } from "@/lib/kycSessions";
-import { SYNAPS_SIGNATURE_HEADER } from "@/lib/kycWebhook";
+import {
+  MAX_SYNAPS_WEBHOOK_BODY_BYTES,
+  SYNAPS_SIGNATURE_HEADER,
+} from "@/lib/kycWebhook";
 
 const WALLET = "GBQXFQ2PVCFP2LOJ3XPMBLM5R2LSCVJKGHGXAWWVQCLDWKZVKKPFDANJ";
 const OTHER_WALLET = "GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVSGZ";
@@ -25,13 +29,22 @@ function sign(body: string, secret = SECRET) {
 
 function post(
   body: unknown,
-  opts: { signature?: string | null; raw?: string } = {}
+  opts: {
+    signature?: string | null;
+    raw?: string;
+    contentLength?: string;
+    requestId?: string;
+  } = {}
 ): NextRequest {
   const raw = opts.raw ?? JSON.stringify(body);
   const headers = new Headers({ "content-type": "application/json" });
   const signature =
     opts.signature === undefined ? "mock-signature" : opts.signature;
   if (signature !== null) headers.set(SYNAPS_SIGNATURE_HEADER, signature);
+  if (opts.contentLength !== undefined) {
+    headers.set("content-length", opts.contentLength);
+  }
+  if (opts.requestId !== undefined) headers.set("x-request-id", opts.requestId);
 
   return new NextRequest("http://localhost/api/webhooks/kyc", {
     method: "POST",
@@ -305,6 +318,16 @@ describe("POST /api/webhooks/kyc — signature", () => {
     expect(res.status).toBe(200);
   });
 
+  it("verifies the HMAC over exact UTF-8 bytes for non-ASCII payloads", async () => {
+    process.env.SYNAPS_WEBHOOK_SECRET = SECRET;
+    const raw = JSON.stringify(event({ event: "identity.vérified" }));
+
+    const res = await POST(post(undefined, { raw, signature: sign(raw) }));
+
+    expect(res.status).toBe(200);
+    expect(getKycStatus(WALLET)?.status).toBe("verified");
+  });
+
   it("returns 401 for an HMAC computed with the wrong secret", async () => {
     process.env.SYNAPS_WEBHOOK_SECRET = SECRET;
     const raw = JSON.stringify(event());
@@ -331,6 +354,96 @@ describe("POST /api/webhooks/kyc — signature", () => {
     const raw = JSON.stringify(event());
 
     expect((await POST(post(undefined, { raw, signature: "abc" }))).status).toBe(401);
+  });
+});
+
+describe("POST /api/webhooks/kyc — body size cap", () => {
+  it("rejects an oversized declared content-length before authenticating", async () => {
+    const raw = JSON.stringify(event());
+    const res = await POST(
+      post(undefined, {
+        raw,
+        signature: null,
+        contentLength: String(MAX_SYNAPS_WEBHOOK_BODY_BYTES + 1),
+        requestId: "req-oversize-declared",
+      })
+    );
+
+    expect(res.status).toBe(413);
+    await expect(res.json()).resolves.toEqual({
+      success: false,
+      code: "payload_too_large",
+      message: `Webhook payload exceeds ${MAX_SYNAPS_WEBHOOK_BODY_BYTES} bytes`,
+      requestId: "req-oversize-declared",
+    });
+    expect(getKycStatus(WALLET)).toBeNull();
+  });
+
+  it("rejects an oversized streamed body when content-length is absent", async () => {
+    const raw = JSON.stringify(event()) + " ".repeat(MAX_SYNAPS_WEBHOOK_BODY_BYTES);
+    const request = post(undefined, { raw });
+    expect(request.headers.has("content-length")).toBe(false);
+
+    const res = await POST(request);
+
+    expect(res.status).toBe(413);
+    await expect(res.json()).resolves.toMatchObject({
+      success: false,
+      code: "payload_too_large",
+    });
+    expect(getKycStatus(WALLET)).toBeNull();
+  });
+
+  it("bounds payloads when content-length is malformed", async () => {
+    const raw = JSON.stringify(event()) + " ".repeat(MAX_SYNAPS_WEBHOOK_BODY_BYTES);
+
+    const res = await POST(post(undefined, { raw, contentLength: "not-a-number" }));
+
+    expect(res.status).toBe(413);
+    await expect(res.json()).resolves.toMatchObject({
+      code: "payload_too_large",
+    });
+  });
+
+  it("rejects oversized bodies before checking an invalid signature", async () => {
+    process.env.SYNAPS_WEBHOOK_SECRET = SECRET;
+    const raw = JSON.stringify(event()) + " ".repeat(MAX_SYNAPS_WEBHOOK_BODY_BYTES);
+
+    const res = await POST(post(undefined, { raw, signature: "forged" }));
+
+    expect(res.status).toBe(413);
+    expect(getKycStatus(WALLET)).toBeNull();
+  });
+
+  it("accepts a valid payload exactly at the cap and verifies its exact bytes", async () => {
+    process.env.SYNAPS_WEBHOOK_SECRET = SECRET;
+    const base = JSON.stringify(event());
+    const raw =
+      base + " ".repeat(MAX_SYNAPS_WEBHOOK_BODY_BYTES - Buffer.byteLength(base));
+    expect(Buffer.byteLength(raw)).toBe(MAX_SYNAPS_WEBHOOK_BODY_BYTES);
+
+    const res = await POST(post(undefined, { raw, signature: sign(raw) }));
+
+    expect(res.status).toBe(200);
+    expect(getKycStatus(WALLET)?.status).toBe("verified");
+  });
+
+  it("does not write a status or log body material on oversize", async () => {
+    process.env.SYNAPS_WEBHOOK_SECRET = SECRET;
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => {})
+    );
+    const raw = JSON.stringify(event({ session_id: "oversize_secret" })) + " ".repeat(MAX_SYNAPS_WEBHOOK_BODY_BYTES);
+
+    await POST(post(undefined, { raw }));
+
+    const written = spies
+      .flatMap((spy) => spy.mock.calls)
+      .flat()
+      .map((arg) => (typeof arg === "string" ? arg : JSON.stringify(arg)))
+      .join("\n");
+    expect(written).not.toContain("oversize_secret");
+    expect(getKycStatus(WALLET)).toBeNull();
   });
 });
 

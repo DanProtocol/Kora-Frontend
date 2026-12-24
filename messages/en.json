@@ -258,12 +258,31 @@
     }
   },
   "marketplace": {
-    "presetImport": {
-      "tooLarge": "The import is larger than {max} KiB. Choose a smaller file or paste less text.",
-      "empty": "Nothing to import. Choose a file or paste exported preset JSON.",
-      "unreadable": "The file could not be read. Try choosing it again.",
+    "presets": {
+      "exportFile": "Export presets",
+      "copyJson": "Copy JSON",
+      "import": "Import presets",
+      "chooseFile": "Choose file…",
       "pasteLabel": "Paste preset JSON",
-      "pastePlaceholder": "Paste exported preset JSON, then click \"Apply import\""
+      "pastePlaceholder": "Paste exported preset JSON, then click \"Apply import\"",
+      "applyImport": "Apply import",
+      "exported": "{count, plural, one {Exported # preset to file.} other {Exported # presets to file.}}",
+      "copied": "{count, plural, one {Copied # preset to clipboard.} other {Copied # presets to clipboard.}}",
+      "imported": "{count, plural, one {Imported # preset.} other {Imported # presets.}}",
+      "importedWithSkipped": "{imported, plural, one {Imported # preset} other {Imported # presets}}, {skipped, plural, one {skipped # duplicate} other {skipped # duplicates}}.",
+      "clipboardUnavailable": "Clipboard unavailable — use file download instead.",
+      "errors": {
+        "empty": "Nothing to import. Choose a file or paste exported preset JSON.",
+        "tooLarge": "The import is larger than {max} KiB. Choose a smaller file or paste less text.",
+        "unreadable": "The file could not be read. Try choosing it again.",
+        "invalid": "The preset file is invalid — import aborted, nothing changed.",
+        "invalidJson": "Invalid JSON — export presets again and retry.",
+        "unsupportedVersion": "Unsupported preset version {version} — expected version {expected}.",
+        "notList": "Preset file must contain a list of presets.",
+        "noPresets": "No presets found in this file.",
+        "tooMany": "Too many presets ({count}) — maximum is {max}.",
+        "invalidPreset": "Preset #{index} is invalid (needs id, name, filters, sort) — import aborted, nothing changed."
+      }
     },
     "title": "Invoice Marketplace",
     "subtitle": "Discovering deals...",

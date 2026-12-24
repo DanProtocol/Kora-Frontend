@@ -365,9 +365,25 @@ function sanitizePreset(candidate: unknown): SavedMarketplacePreset | null {
 
 export type PresetImportErrorCode = "empty" | "too_large" | "unreadable" | "invalid";
 
+export type PresetImportErrorReason =
+  | "empty"
+  | "too_large"
+  | "unreadable"
+  | "invalid"
+  | "invalid_json"
+  | "unsupported_version"
+  | "not_list"
+  | "no_presets"
+  | "too_many"
+  | "invalid_preset";
+
+export type PresetImportErrorParams = Record<string, string | number>;
+
 export interface PresetImportError {
   code: PresetImportErrorCode;
+  reason: PresetImportErrorReason;
   error: string;
+  params?: PresetImportErrorParams;
 }
 
 export interface PresetImportResult {
@@ -375,15 +391,20 @@ export interface PresetImportResult {
   skipped: number;
   error?: string;
   code?: PresetImportErrorCode;
+  reason?: PresetImportErrorReason;
+  params?: PresetImportErrorParams;
 }
 
 const EMPTY_IMPORT: PresetImportError = {
   code: "empty",
+  reason: "empty",
   error: "Paste exported preset JSON or choose a file to import.",
 };
 const OVERSIZE_IMPORT: PresetImportError = {
   code: "too_large",
+  reason: "too_large",
   error: `Import is larger than ${MAX_PRESET_IMPORT_BYTES / 1024} KiB — refusing to parse.`,
+  params: { max: MAX_PRESET_IMPORT_BYTES / 1024 },
 };
 
 /** Check a file's size without reading it. Returns null when it may be read. */
@@ -414,7 +435,11 @@ export function parsePresetImport(raw: string): { presets: SavedMarketplacePrese
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { code: "invalid", error: "Invalid JSON — export presets again and retry." };
+    return {
+      code: "invalid",
+      reason: "invalid_json",
+      error: "Invalid JSON — export presets again and retry.",
+    };
   }
   // Accept both the versioned envelope and a bare array (older exports).
   const list = Array.isArray(parsed)
@@ -423,23 +448,46 @@ export function parsePresetImport(raw: string): { presets: SavedMarketplacePrese
   if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
     const version = (parsed as { version?: unknown }).version;
     if (version !== undefined && version !== PRESET_ARTIFACT_VERSION) {
-      return { code: "invalid", error: `Unsupported preset version ${String(version)} — expected version ${PRESET_ARTIFACT_VERSION}.` };
+      return {
+        code: "invalid",
+        reason: "unsupported_version",
+        error: `Unsupported preset version ${String(version)} — expected version ${PRESET_ARTIFACT_VERSION}.`,
+        params: { version: String(version), expected: PRESET_ARTIFACT_VERSION },
+      };
     }
   }
   if (!Array.isArray(list)) {
-    return { code: "invalid", error: "Preset file must contain a list of presets." };
+    return {
+      code: "invalid",
+      reason: "not_list",
+      error: "Preset file must contain a list of presets.",
+    };
   }
   if (list.length === 0) {
-    return { code: "invalid", error: "No presets found in this file." };
+    return {
+      code: "invalid",
+      reason: "no_presets",
+      error: "No presets found in this file.",
+    };
   }
   if (list.length > MAX_SAVED_PRESETS) {
-    return { code: "invalid", error: `Too many presets (${list.length}) — maximum is ${MAX_SAVED_PRESETS}.` };
+    return {
+      code: "invalid",
+      reason: "too_many",
+      error: `Too many presets (${list.length}) — maximum is ${MAX_SAVED_PRESETS}.`,
+      params: { count: list.length, max: MAX_SAVED_PRESETS },
+    };
   }
   const presets: SavedMarketplacePreset[] = [];
   for (let i = 0; i < list.length; i++) {
     const clean = sanitizePreset(list[i]);
     if (!clean) {
-      return { code: "invalid", error: `Preset #${i + 1} is invalid (needs id, name, filters, sort) — import aborted, nothing changed.` };
+      return {
+        code: "invalid",
+        reason: "invalid_preset",
+        error: `Preset #${i + 1} is invalid (needs id, name, filters, sort) — import aborted, nothing changed.`,
+        params: { index: i + 1 },
+      };
     }
     presets.push(clean);
   }

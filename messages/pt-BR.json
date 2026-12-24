@@ -258,12 +258,31 @@
     }
   },
   "marketplace": {
-    "presetImport": {
-      "tooLarge": "A importação é maior que {max} KiB. Escolha um arquivo menor ou cole menos texto.",
-      "empty": "Nada para importar. Escolha um arquivo ou cole o JSON das predefinições exportadas.",
-      "unreadable": "Não foi possível ler o arquivo. Tente selecioná-lo novamente.",
+    "presets": {
+      "exportFile": "Exportar predefinições",
+      "copyJson": "Copiar JSON",
+      "import": "Importar predefinições",
+      "chooseFile": "Escolher arquivo…",
       "pasteLabel": "Colar JSON de predefinições",
-      "pastePlaceholder": "Cole o JSON de predefinições exportado e clique em \"Aplicar importação\""
+      "pastePlaceholder": "Cole o JSON de predefinições exportado e clique em \"Aplicar importação\"",
+      "applyImport": "Aplicar importação",
+      "exported": "{count, plural, one {Exportada # predefinição para o arquivo.} other {Exportadas # predefinições para o arquivo.}}",
+      "copied": "{count, plural, one {Copiada # predefinição para a área de transferência.} other {Copiadas # predefinições para a área de transferência.}}",
+      "imported": "{count, plural, one {Importada # predefinição.} other {Importadas # predefinições.}}",
+      "importedWithSkipped": "{imported, plural, one {Importada # predefinição} other {Importadas # predefinições}}, {skipped, plural, one {ignorado # duplicado} other {ignorados # duplicados}}.",
+      "clipboardUnavailable": "Área de transferência indisponível — use o download do arquivo.",
+      "errors": {
+        "empty": "Nada para importar. Escolha um arquivo ou cole o JSON das predefinições exportadas.",
+        "tooLarge": "A importação é maior que {max} KiB. Escolha um arquivo menor ou cole menos texto.",
+        "unreadable": "Não foi possível ler o arquivo. Tente selecioná-lo novamente.",
+        "invalid": "O arquivo de predefinições é inválido — importação cancelada, nada foi alterado.",
+        "invalidJson": "JSON inválido — exporte as predefinições novamente e tente outra vez.",
+        "unsupportedVersion": "Versão de predefinição não suportada ({version}) — esperada a versão {expected}.",
+        "notList": "O arquivo de predefinições deve conter uma lista de predefinições.",
+        "noPresets": "Nenhuma predefinição encontrada neste arquivo.",
+        "tooMany": "Muitas predefinições ({count}) — o máximo é {max}.",
+        "invalidPreset": "A predefinição #{index} é inválida (precisa de id, nome, filtros e ordem) — importação cancelada, nada foi alterado."
+      }
     },
     "title": "Mercado de Faturas",
     "subtitle": "Descobrindo oportunidades...",

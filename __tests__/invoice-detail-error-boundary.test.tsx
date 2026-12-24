@@ -14,7 +14,17 @@ import React, { useState } from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
+import enMessages from "@/messages/en.json";
+
+function renderWithIntl(ui: React.ReactElement) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={enMessages}>
+      {ui}
+    </NextIntlClientProvider>,
+  );
+}
 
 // Component that throws a contract call error
 const ContractErrorComponent = () => {
@@ -54,7 +64,7 @@ describe("Invoice Detail Error Boundary Tests (#250)", () => {
   });
 
   it("catches contract call throwing error and displays contract error UI", () => {
-    render(
+    renderWithIntl(
       <ErrorBoundary>
         <ContractErrorComponent />
       </ErrorBoundary>
@@ -67,13 +77,13 @@ describe("Invoice Detail Error Boundary Tests (#250)", () => {
     expect(loggedMessage).toContain("Soroban contract invocation failed");
 
     // Verify Error Boundary renders contract error UI
-    expect(screen.getByText("Contract error")).toBeInTheDocument();
-    expect(screen.getByText(/A smart contract call failed/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Try Again/i })).toBeInTheDocument();
+    expect(screen.getByText(enMessages.error.title)).toBeInTheDocument();
+    expect(screen.getByText(enMessages.error.description)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: enMessages.error.tryAgain })).toBeInTheDocument();
   });
 
   it("catches IPFS fetch failing error and displays network connection error UI", () => {
-    render(
+    renderWithIntl(
       <ErrorBoundary>
         <IpfsFetchErrorComponent />
       </ErrorBoundary>
@@ -86,13 +96,13 @@ describe("Invoice Detail Error Boundary Tests (#250)", () => {
     expect(loggedMessage).toContain("Failed to fetch IPFS document metadata");
 
     // Verify Error Boundary renders connection error UI
-    expect(screen.getByText("Connection error")).toBeInTheDocument();
-    expect(screen.getByText(/Unable to reach the network/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Try Again/i })).toBeInTheDocument();
+    expect(screen.getByText(enMessages.error.title)).toBeInTheDocument();
+    expect(screen.getByText(enMessages.error.description)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: enMessages.error.tryAgain })).toBeInTheDocument();
   });
 
   it("catches malformed invoice data runtime error and displays unexpected error UI", () => {
-    render(
+    renderWithIntl(
       <ErrorBoundary>
         <MalformedInvoiceComponent />
       </ErrorBoundary>
@@ -104,9 +114,9 @@ describe("Invoice Detail Error Boundary Tests (#250)", () => {
     expect(loggedMessage).toContain("[ErrorBoundary]");
 
     // Verify Error Boundary renders generic/unexpected error UI
-    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
-    expect(screen.getByText(/An unexpected error occurred/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Try Again/i })).toBeInTheDocument();
+    expect(screen.getByText(enMessages.error.title)).toBeInTheDocument();
+    expect(screen.getByText(enMessages.error.description)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: enMessages.error.tryAgain })).toBeInTheDocument();
   });
 
   it("re-mounts the component and clears error state on clicking 'Try again'", async () => {
@@ -128,11 +138,11 @@ describe("Invoice Detail Error Boundary Tests (#250)", () => {
       );
     };
 
-    render(<TestWrapper />);
+    renderWithIntl(<TestWrapper />);
 
     // Initially in error state
-    expect(screen.getByText("Contract error")).toBeInTheDocument();
-    const tryAgainButton = screen.getByRole("button", { name: /Try Again/i });
+    expect(screen.getByText(enMessages.error.title)).toBeInTheDocument();
+    const tryAgainButton = screen.getByRole("button", { name: enMessages.error.tryAgain });
     expect(tryAgainButton).toBeInTheDocument();
 
     // Simulate fixing the underlying data error before clicking Try Again
@@ -145,6 +155,6 @@ describe("Invoice Detail Error Boundary Tests (#250)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("invoice-detail-success")).toBeInTheDocument();
     });
-    expect(screen.queryByText("Contract error")).not.toBeInTheDocument();
+    expect(screen.queryByText(enMessages.error.title)).not.toBeInTheDocument();
   });
 });
