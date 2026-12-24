@@ -5,13 +5,27 @@ import { useTranslations } from "next-intl";
 import { downloadBlob } from "@/lib/export";
 import {
   checkPresetImportFile,
-  MAX_PRESET_IMPORT_BYTES,
   useInvoiceStore,
   type PresetImportError,
+  type PresetImportErrorReason,
 } from "@/store/invoiceStore";
 
 /** Stable id linking the toggle button to the import panel via aria-controls. */
 const IMPORT_PANEL_ID = "preset-import-panel";
+
+/** Maps store-level error reasons to localized message keys. */
+const ERROR_KEY_BY_REASON: Record<PresetImportErrorReason, string> = {
+  empty: "errors.empty",
+  too_large: "errors.tooLarge",
+  unreadable: "errors.unreadable",
+  invalid: "errors.invalid",
+  invalid_json: "errors.invalidJson",
+  unsupported_version: "errors.unsupportedVersion",
+  not_list: "errors.notList",
+  no_presets: "errors.noPresets",
+  too_many: "errors.tooMany",
+  invalid_preset: "errors.invalidPreset",
+};
 
 /**
  * PresetImportExport — portable backup/share controls for saved marketplace
@@ -29,7 +43,7 @@ const IMPORT_PANEL_ID = "preset-import-panel";
  * - Escape closes the panel and returns focus to the toggle button.
  */
 export default function PresetImportExport() {
-  const t = useTranslations("marketplace.presetImport");
+  const t = useTranslations("marketplace.presets");
   const exportPresetsText = useInvoiceStore((s) => s.exportPresetsText);
   const importPresets = useInvoiceStore((s) => s.importPresets);
   const presetCount = useInvoiceStore((s) => s.savedPresets.length);
@@ -57,38 +71,42 @@ export default function PresetImportExport() {
   const handleExportFile = () => {
     const blob = new Blob([exportPresetsText()], { type: "application/json" });
     downloadBlob(blob, "kora-marketplace-presets.json");
-    setMessage({ kind: "ok", text: `Exported ${presetCount} preset(s) to file.` });
+    setMessage({ kind: "ok", text: t("exported", { count: presetCount }) });
   };
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(exportPresetsText());
-      setMessage({ kind: "ok", text: `Copied ${presetCount} preset(s) to clipboard.` });
+      setMessage({ kind: "ok", text: t("copied", { count: presetCount }) });
     } catch {
-      setMessage({ kind: "err", text: "Clipboard unavailable — use file download instead." });
+      setMessage({ kind: "err", text: t("clipboardUnavailable") });
     }
   };
 
-  const showImportError = ({ code, error }: PresetImportError) => {
-    const text =
-      code === "too_large"
-        ? t("tooLarge", { max: MAX_PRESET_IMPORT_BYTES / 1024 })
-        : code === "empty"
-          ? t("empty")
-          : code === "unreadable"
-            ? t("unreadable")
-            : error;
-    setMessage({ kind: "err", text });
+  const showImportError = ({ reason, params }: Pick<PresetImportError, "reason" | "params">) => {
+    setMessage({
+      kind: "err",
+      text: t(ERROR_KEY_BY_REASON[reason], params),
+    });
   };
 
   const handleImportText = (raw: string) => {
     const result = importPresets(raw);
     if (result.error) {
-      showImportError({ code: result.code ?? "invalid", error: result.error });
+      showImportError({
+        reason: result.reason ?? "invalid",
+        params: result.params,
+      });
     } else {
       setMessage({
         kind: "ok",
-        text: `Imported ${result.imported} preset(s)${result.skipped ? `, skipped ${result.skipped} duplicate(s)` : ""}.`,
+        text:
+          result.skipped > 0
+            ? t("importedWithSkipped", {
+                imported: result.imported,
+                skipped: result.skipped,
+              })
+            : t("imported", { count: result.imported }),
       });
       setPaste("");
     }
@@ -105,7 +123,7 @@ export default function PresetImportExport() {
     try {
       raw = await file.text();
     } catch {
-      showImportError({ code: "unreadable", error: "The file could not be read." });
+      showImportError({ reason: "unreadable" });
       return;
     }
     handleImportText(raw);
@@ -120,7 +138,7 @@ export default function PresetImportExport() {
         className="rounded-md border border-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-900 disabled:opacity-40"
         data-testid="preset-export-file"
       >
-        Export presets
+        {t("exportFile")}
       </button>
       <button
         type="button"
@@ -129,7 +147,7 @@ export default function PresetImportExport() {
         className="rounded-md border border-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-900 disabled:opacity-40"
         data-testid="preset-export-copy"
       >
-        Copy JSON
+        {t("copyJson")}
       </button>
       <button
         ref={toggleRef}
@@ -140,7 +158,7 @@ export default function PresetImportExport() {
         className="rounded-md border border-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-900"
         data-testid="preset-import-toggle"
       >
-        Import presets
+        {t("import")}
       </button>
       <input
         ref={fileRef}
@@ -168,7 +186,7 @@ export default function PresetImportExport() {
               className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
               data-testid="preset-import-choose-file"
             >
-              Choose file…
+              {t("chooseFile")}
             </button>
           </div>
           <label
@@ -193,7 +211,7 @@ export default function PresetImportExport() {
             className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
             data-testid="preset-import-apply"
           >
-            Apply import
+            {t("applyImport")}
           </button>
         </div>
       )}

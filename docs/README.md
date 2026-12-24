@@ -54,7 +54,8 @@ when the component that needs them renders.
 contract:
 
 - **Toggle button** — carries `aria-expanded` (false/true) and `aria-controls="preset-import-panel"` so screen readers announce the panel open/closed state.
-- **Paste textarea** — a `<label>` with `htmlFor` and the `sr-only` class provides an accessible name independent of the placeholder. The label text is `marketplace.presetImport.pasteLabel` in all four locales (en/es/pt-BR/ar).
+- **Paste textarea** — a `<label>` with `htmlFor` and the `sr-only` class provides an accessible name independent of the placeholder. The label text is `marketplace.presets.pasteLabel` in all four locales (en/es/pt-BR/ar).
+- **Localized feedback** — export/import labels, ICU-pluralized status messages, and validation errors (mapped from structured store reasons such as `unsupported_version`, `too_many`, or `invalid_preset`) resolve through the `marketplace.presets` namespace with locale-aware parameters.
 - **Focus management** — focus moves to the textarea when the panel opens; Escape closes the panel and returns focus to the toggle button.
 - **Status messages** — successes use `role="status"` (polite); errors use `role="alert"` (assertive).
 
